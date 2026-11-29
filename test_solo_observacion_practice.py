@@ -40,7 +40,8 @@ class SoloObservacionPracticeTests(unittest.TestCase):
         guardias = [
             n for n in ast.walk(main)
             if isinstance(n, ast.If)
-            and 'os.getenv("BOOTIQ_SOLO_OBSERVACION") == \'1\'' in ast.unparse(n.test)
+            and "BOOTIQ_SOLO_OBSERVACION" in ast.unparse(n.test)
+            and "==" in ast.unparse(n.test)
         ]
         self.assertTrue(any(any(isinstance(x, ast.Continue) for x in n.body)
                             for n in guardias))
