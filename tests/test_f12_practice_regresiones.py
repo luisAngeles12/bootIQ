@@ -28,6 +28,7 @@ MODULOS_F12 = (
     "test_seguir_hipotesis_choch_prospectivas_practice",
     "test_diagnosticar_pendientes_sombra_practice",
     "test_validar_meta_20_practice",
+    "test_fecha_registro_utc_practice",
 )
 
 
