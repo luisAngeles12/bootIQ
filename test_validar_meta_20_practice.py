@@ -64,13 +64,24 @@ class Meta20PracticeTests(unittest.TestCase):
         filas = bloques([16, 16, 16])
         filas[0]["fecha"] = "2026-11-21T12:00:00+00:00"
         filas[1]["modo_cuenta_configurado"] = ""
-        filas[2]["fecha"] = "2026-11-22T12:02:00"
         r = verificar(filas)
-        self.assertEqual(r["operaciones_prospectivas"], 57)
+        self.assertEqual(r["operaciones_prospectivas"], 58)
         self.assertFalse(r["evidencia_objetivo_60_por_bloques"])
         self.assertEqual(r["exclusiones_validacion"]["PREVIO_AL_CORTE"], 1)
-        self.assertEqual(r["exclusiones_validacion"]["FECHA_SIN_ZONA_HORARIA"], 1)
         self.assertEqual(r["descartes_historial"]["NO_PRACTICE"], 1)
+
+    def test_timezone_ingenua_no_acepta_resultados(self):
+        filas = [fila(i, True, fecha_naive=True) for i in range(60)]
+        r = verificar(filas)
+        self.assertEqual(r["operaciones_prospectivas"], 0)
+        self.assertEqual(r["exclusiones_validacion"]["FECHA_SIN_ZONA_HORARIA"], 60)
+        self.assertFalse(r["evidencia_objetivo_60_por_bloques"])
+
+    def test_zonas_horarias_mixtas_fallan_cerrado(self):
+        filas = bloques([16, 16, 16])
+        filas[2]["fecha"] = "2026-11-22T12:02:00"
+        with self.assertRaisesRegex(ValueError, "ZONAS_HORARIAS_MIXTAS"):
+            verificar(filas)
 
     def test_empates_y_no_cerradas_excluidos(self):
         filas = bloques([16, 16, 16])
