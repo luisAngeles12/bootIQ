@@ -98,6 +98,13 @@ def _paridad_causal_sigue_vigente(
 
 
 def abrir_operacion(senal):
+    # Modo de captura prospectiva: impedimento absoluto antes de consultar
+    # relojes, broker, dinero, historial o permisos del Cerebro.
+    # Solo se activa mediante opt-in explicito por variable de entorno.
+    import os
+    if os.getenv("BOOTIQ_SOLO_OBSERVACION") == "1":
+        print("SOMBRA SIN ORDEN | apertura denegada por BOOTIQ_SOLO_OBSERVACION", flush=True)
+        return False
     # Prohibir el envio de una señal contra un nivel historico fuerte
     # sin ruptura confirmada, aun si otra autoridad otorga puntuacion.
     # La guardia solo actua cuando estrategia.py dejo evidencia causal.
