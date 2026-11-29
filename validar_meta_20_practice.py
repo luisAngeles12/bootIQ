@@ -103,7 +103,7 @@ def verificar(filas):
         "descartes_historial": descartes,
         "exclusiones_validacion": dict(sorted(exclusion.items())),
         "evidencia_objetivo_60_por_bloques": objetivo,
-        "estado": ("EVIDENCIA_HISTORICA_PROSPECTIVA_SUFiCIENTE"
+        "estado": ("EVIDENCIA_HISTORICA_PROSPECTIVA_SUFICIENTE"
                    if objetivo else "NO_DEMOSTRADO"),
         "autoriza_operaciones": False,
         "modifica_memoria": False,
