@@ -252,15 +252,40 @@ class ParticionTemporalFase9Tests(unittest.TestCase):
             self.assertEqual(salida["candidatas_tras_filtros"], 48)
             self.assertEqual(salida["aperturas_con_fecha_legacy"], 0)
 
-    def test_codigo_productivo_solo_guarda_marca_utc_como_telemetria(self):
-        from pathlib import Path
+    def test_codigo_productivo_conserva_marca_utc_como_telemetria(self):
+        # Comprobar la procedencia real y el uso del mismo instante;
+        # no exigir que datetime.now() este escrito inline en el dict.
+        import ast
         fuente = (Path(__file__).resolve().parents[1] / "operaciones.py").read_text(
             encoding="utf-8"
         )
-        posicion_guardado = fuente.index("guardar_historial({")
-        inicio = fuente.index('"fecha_apertura_registro_local_utc"', posicion_guardado)
-        self.assertGreater(inicio, posicion_guardado)
-        self.assertIn("datetime.now(timezone.utc).isoformat()", fuente[inicio:inicio+135])
+        arbol = ast.parse(fuente)
+        guardados = [
+            n for n in ast.walk(arbol)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+            and n.func.id == "guardar_historial"
+            and n.args and isinstance(n.args[0], ast.Dict)
+        ]
+        self.assertEqual(len(guardados), 1)
+        argumento = guardados[0].args[0]
+        campos = {
+            k.value: v for k, v in zip(argumento.keys, argumento.values)
+            if isinstance(k, ast.Constant) and isinstance(k.value, str)
+        }
+        self.assertIn("fecha", campos)
+        self.assertIn("fecha_apertura_registro_local_utc", campos)
+        for campo in ("fecha", "fecha_apertura_registro_local_utc"):
+            self.assertIsInstance(campos[campo], ast.Name)
+            self.assertEqual(campos[campo].id, "fecha_registro_utc")
+        marcas = [
+            n for n in ast.walk(arbol)
+            if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "fecha_registro_utc"
+                    for t in n.targets)
+        ]
+        self.assertEqual(len(marcas), 1)
+        self.assertEqual(ast.unparse(marcas[0].value),
+                         "datetime.now(timezone.utc).isoformat()")
 
 
     def test_corte_lineal_con_timestamps_repetidos_conserva_resultado(self):
