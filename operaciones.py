@@ -786,15 +786,14 @@ def abrir_operacion(senal):
         if not isinstance(indicadores_fase5, dict):
             indicadores_fase5 = {}
 
+        # Un solo instante UTC con zona horaria para la apertura:
+        # evita dos relojes divergentes y permite particiones temporales
+        # prospectivas. Es el registro local, NO un fill de IQ.
+        fecha_registro_utc = datetime.now(timezone.utc).isoformat()
         guardar_historial({
-            "fecha": datetime.now().strftime(
-                "%Y-%m-%d %H:%M:%S"
-            ),
-            # R9-14: marca UTC del registro, solo telemetria.
-            # No representa el fill ni cambia la ventana de entrada.
-            "fecha_apertura_registro_local_utc": (
-                datetime.now(timezone.utc).isoformat()
-            ),
+            "fecha": fecha_registro_utc,
+            # R9-14: telemetria del mismo registro, sin recalculo.
+            "fecha_apertura_registro_local_utc": fecha_registro_utc,
             "estado": "ABIERTA",
             "order_id": order_id,
             # Evidencia del modo CONFIGURADO (no reemplaza verificar IQ).
