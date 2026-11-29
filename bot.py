@@ -1,5 +1,6 @@
 import time
 import math
+import os
 import estado
 from motor_candidatos import ordenar_candidatas_v3
 from config import (
@@ -379,9 +380,10 @@ def main():
             segundo_actual()
         )
 
-        procesar_senales_pendientes(
-            abrir_operacion
-        )
+        if os.getenv("BOOTIQ_SOLO_OBSERVACION") != "1":
+            procesar_senales_pendientes(
+                abrir_operacion
+            )
 
         demora_protocolos_d76d = (
             time.perf_counter()
@@ -1659,6 +1661,15 @@ def main():
                         "N/A"
                     )
                 )
+
+        if os.getenv("BOOTIQ_SOLO_OBSERVACION") == "1":
+            print(
+                "BOOTIQ SOLO OBSERVACION | ronda analizada; "
+                "NO se encolan protocolos ni se envian ordenes",
+                flush=True,
+            )
+            time.sleep(0.25)
+            continue
 
         abiertas_ahora = 0
 
