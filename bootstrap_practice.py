@@ -3,13 +3,35 @@
 No declara evidencia estadistica, no cambia umbrales y nunca autoriza REAL.
 La conexion se verifica otra vez inmediatamente antes de enviar la orden.
 """
-from config import MODO_CUENTA, MIN_PRIORIDAD_OPERAR, PERMITIR_BOOTSTRAP_SIN_MEMORIA
+import os
+
+from config import (
+    MODO_CUENTA, MIN_PRIORIDAD_OPERAR, PERMITIR_BOOTSTRAP_SIN_MEMORIA,
+    CONTROL_BLOQUES_20_PRACTICE,
+)
+
+
+def _permiso_experimental_practice():
+    """Opt-in efimero solo PRACTICE: nunca cambia config ni memoria.
+
+    Se conserva el veto por defecto del bootstrap R9. La variable
+    BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE=1 permite evaluar de nuevo
+    exclusivamente los setups estructurales ya protegidos abajo, con
+    limite de 20 aperturas PRACTICE y sin modificar el Cerebro V3.
+    NO certifica rentabilidad; el bloque bootstrap anterior perdio.
+    """
+    return (
+        MODO_CUENTA == "PRACTICE"
+        and CONTROL_BLOQUES_20_PRACTICE is True
+        and os.getenv("BOOTIQ_SOLO_OBSERVACION") != "1"
+        and os.getenv("BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE") == "1"
+    )
 
 def habilitable_sin_memoria(evidencia, decision):
     # R9: el bloque oficial 20/20 bootstrap terminó con neto negativo.
     # La excepción queda suspendida por defecto hasta validación externa.
     # No afecta a las decisiones V3 con fuente estadística válida.
-    if not PERMITIR_BOOTSTRAP_SIN_MEMORIA:
+    if not PERMITIR_BOOTSTRAP_SIN_MEMORIA and not _permiso_experimental_practice():
         return False
     if MODO_CUENTA != "PRACTICE" or not isinstance(evidencia, dict):
         return False
