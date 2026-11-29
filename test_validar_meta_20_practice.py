@@ -77,6 +77,18 @@ class Meta20PracticeTests(unittest.TestCase):
         self.assertEqual(r["exclusiones_validacion"]["FECHA_SIN_ZONA_HORARIA"], 60)
         self.assertFalse(r["evidencia_objetivo_60_por_bloques"])
 
+    def test_metadatos_utc_no_sustituyen_fecha_ingenua(self):
+        filas = [fila(i, True, fecha_naive=True) for i in range(60)]
+        for f in filas:
+            f["fecha_apertura_registro_local_utc"] = "2026-11-22T12:00:00+00:00"
+            f["fecha_conciliacion_local_utc"] = "2026-11-22T12:02:00+00:00"
+        r = verificar(filas)
+        self.assertEqual(r["operaciones_prospectivas"], 0)
+        d = r["diagnostico_fechas_complementarias_no_autorizantes"]
+        self.assertEqual(d["fecha_apertura_registro_local_utc_UTC_VALIDO"], 60)
+        self.assertEqual(d["fecha_conciliacion_local_utc_UTC_VALIDO"], 60)
+        self.assertFalse(r["evidencia_objetivo_60_por_bloques"])
+
     def test_zonas_horarias_mixtas_fallan_cerrado(self):
         filas = bloques([16, 16, 16])
         filas[2]["fecha"] = "2026-11-22T12:02:00"
