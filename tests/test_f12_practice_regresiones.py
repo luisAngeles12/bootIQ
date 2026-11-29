@@ -29,6 +29,7 @@ MODULOS_F12 = (
     "test_diagnosticar_pendientes_sombra_practice",
     "test_validar_meta_20_practice",
     "test_fecha_registro_utc_practice",
+    "test_solo_observacion_practice",
 )
 
 
