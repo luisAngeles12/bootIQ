@@ -57,6 +57,27 @@ class BootstrapPracticeTest(unittest.TestCase):
         with patch.object(b, "MODO_CUENTA", "PRACTICE"):
             self.assertTrue(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
 
+    def test_opt_in_experimental_requiere_practice_y_bloque20(self):
+        from unittest.mock import patch
+        with patch.object(b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", False):
+            with patch.dict("os.environ", {}, clear=False):
+                with patch.dict("os.environ", {"BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE": "1"}):
+                    with patch.object(b, "MODO_CUENTA", "PRACTICE"), patch.object(
+                        b, "CONTROL_BLOQUES_20_PRACTICE", True
+                    ):
+                        self.assertTrue(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                        with patch.dict("os.environ", {"BOOTIQ_SOLO_OBSERVACION": "1"}):
+                            self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                        with patch.object(b, "CONTROL_BLOQUES_20_PRACTICE", False):
+                            self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                        with patch.object(b, "MODO_CUENTA", "REAL"):
+                            self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+
+    def test_sin_opt_in_se_conserva_veto(self):
+        with patch.object(b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", False):
+            with patch.dict("os.environ", {"BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE": "0"}):
+                self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+
     def test_no_puede_usarse_en_real(self):
         with patch.object(b, "MODO_CUENTA", "REAL"):
             self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
