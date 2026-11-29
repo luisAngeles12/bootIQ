@@ -42,6 +42,7 @@ def verificar(filas):
     validos, descartes = _limpiar(filas)
     prospectivos = []
     exclusion = Counter()
+    auditoria_fechas = Counter()
     for fecha, oid, pnl, fila in validos:
         if fila["_procedencia_practice_auditoria"] != "CSV_MODO_PRACTICE":
             exclusion["LEGADO_SIN_MARCA_EXPLICITA"] += 1
@@ -49,6 +50,23 @@ def verificar(filas):
         momento = _utc(fecha)
         if momento is None:
             exclusion["FECHA_SIN_ZONA_HORARIA"] += 1
+            # Metadatos complementarios: solo se comprueba si hay fechas
+            # UTC parseables. Ninguna reemplaza automaticamente la fecha
+            # de la orden ni demuestra que la apertura fuera un fill IQ.
+            for campo in ("fecha_apertura_registro_local_utc",
+                          "fecha_conciliacion_local_utc"):
+                valor = str(fila.get(campo) or "").strip()
+                if not valor:
+                    auditoria_fechas[campo + "_AUSENTE"] += 1
+                    continue
+                try:
+                    dt = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+                    if _utc(dt) is not None:
+                        auditoria_fechas[campo + "_UTC_VALIDO"] += 1
+                    else:
+                        auditoria_fechas[campo + "_SIN_ZONA"] += 1
+                except (ValueError, TypeError, OverflowError):
+                    auditoria_fechas[campo + "_INVALIDO"] += 1
             continue
         if momento < CORTE_UTC:
             exclusion["PREVIO_AL_CORTE"] += 1
@@ -102,6 +120,7 @@ def verificar(filas):
         "pnl_neto_total": neto,
         "descartes_historial": descartes,
         "exclusiones_validacion": dict(sorted(exclusion.items())),
+        "diagnostico_fechas_complementarias_no_autorizantes": dict(sorted(auditoria_fechas.items())),
         "evidencia_objetivo_60_por_bloques": objetivo,
         "estado": ("EVIDENCIA_HISTORICA_PROSPECTIVA_SUFICIENTE"
                    if objetivo else "NO_DEMOSTRADO"),
