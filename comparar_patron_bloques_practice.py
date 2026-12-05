@@ -9,7 +9,7 @@ No usa resultados TEST para cambiar la regla ni publica datos privados.
 import argparse
 import json
 import math
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,17 +28,38 @@ def _metricas(operaciones):
     n = len(operaciones)
     ganadas = sum(op["pnl"] > 0 for op in operaciones)
     neto = sum(op["pnl"] for op in operaciones)
-    minutos = {
-        (op["activo"], op["fecha"].replace(second=0, microsecond=0))
-        for op in operaciones
-    }
+    # Para incertidumbre usar UNA observación por minuto global (no por
+    # activo): señales simultáneas pueden compartir el mismo shock.
+    por_minuto = {}
+    for op in sorted(operaciones, key=lambda x: (x["fecha"], x["oid"])):
+        minuto = op["fecha"].replace(second=0, microsecond=0)
+        por_minuto.setdefault(minuto, op)
+    independientes = list(por_minuto.values())
+    ni = len(independientes)
+    wi = sum(op["pnl"] > 0 for op in independientes)
+    wilson = None
+    if ni:
+        z = 1.96
+        p = wi / ni
+        den = 1 + z * z / ni
+        wilson = (p + z * z / (2 * ni) -
+                  z * math.sqrt(p * (1 - p) / ni + z * z / (4 * ni * ni))) / den
+    ganancia = sum(op["pnl"] for op in operaciones if op["pnl"] > 0)
+    perdida = -sum(op["pnl"] for op in operaciones if op["pnl"] < 0)
     return {
         "n": n, "ganadas": ganadas, "perdidas": n - ganadas,
         "winrate_pct": round(100 * ganadas / n, 2) if n else None,
         "neto": round(neto, 2),
         "expectativa": round(neto / n, 4) if n else None,
-        "minutos_instrumento_distintos": len(minutos),
-        "solapamientos_mismo_minuto_instrumento": n - len(minutos),
+        "minutos_independientes": ni,
+        "aciertos_por_minuto": wi,
+        "wilson_inferior_95_pct": round(wilson * 100, 2) if wilson is not None else None,
+        "simultaneas_mismo_minuto": n - ni,
+        "payout_observado_win_loss": (
+            round(ganancia / ganadas / (perdida / (n - ganadas)), 4)
+            if ganadas and (n - ganadas) and perdida > 0 else None
+        ),
+        "profit_factor_observado": round(ganancia / perdida, 4) if perdida else None,
     }
 
 
@@ -124,6 +145,20 @@ def comparar_bloques(bloques, minimo_train=4):
             "excluidas": _metricas(excluidas),
             "restantes_observadas": _metricas(restantes),
         })
+    por_dia = defaultdict(list)
+    for op in test:
+        por_dia[op["fecha"].date().isoformat()].append(op)
+    jornadas = []
+    for dia, ops in sorted(por_dia.items()):
+        elegidas = [x for x in ops if x["accion_precio"] == categoria]
+        jornadas.append({
+            "fecha_utc": dia,
+            "baseline": _metricas(ops),
+            "categoria": _metricas(elegidas),
+            "restantes_observadas": _metricas(
+                [x for x in ops if x["accion_precio"] != categoria]
+            ),
+        })
     return {
         "estado": "HIPOTESIS_CONGELADA_EVALUADA_SOLO_LECTURA",
         "criterio_train": "PEOR_PNL_CATEGORIA_ACCION_PRECIO_N_MIN_4",
@@ -135,6 +170,17 @@ def comparar_bloques(bloques, minimo_train=4):
         "test_categoria": _metricas(test_excluidas),
         "test_restantes": _metricas(test_restantes),
         "test_por_bloque": retornos,
+        "test_por_dia_utc": jornadas,
+        "numero_dias_test": len(jornadas),
+        "replica_direccion_del_deterioro_en_cada_bloque": (
+            len(retornos) >= 2
+            and all(
+                r["excluidas"]["n"] >= minimo_train
+                and r["excluidas"]["neto"] < 0
+                for r in retornos
+            )
+        ),
+        "demostracion_mejora_rentabilidad": False,
         "delta_neto_test_observado_sin_categoria": round(
             _metricas(test_restantes)["neto"] - _metricas(test)["neto"], 2
         ),
@@ -142,6 +188,7 @@ def comparar_bloques(bloques, minimo_train=4):
             "La hipotesis se escogio despues de observar TRAIN; requiere replicacion.",
             "PnL de operaciones restantes es observacional, no PnL contrafactual del bot.",
             "Al omitir entradas puede cambiar el conjunto futuro de operaciones.",
+            "El intervalo Wilson es descriptivo con una observacion por minuto; no corrige correlacion entre dias.",
             "No hay prueba de mejora estadistica ni fills nuevos.",
         ],
         "cambios_en_selector": False,
