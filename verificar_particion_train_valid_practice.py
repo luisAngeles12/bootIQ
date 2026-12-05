@@ -62,6 +62,23 @@ def _filtrar(filas, origen, ids_globales):
     return validas, descartes
 
 
+def _velas_m1_compartidas(*cohortes):
+    """Cuenta velas M1 compartidas ENTRE particiones, no dentro de ellas.
+
+    La identidad de una vela depende del activo y del minuto UTC, aunque
+    las senales tengan segundos o direcciones diferentes.
+    """
+    conjuntos = [
+        {(fila["evento"][0], int(fila["fecha"] // 60)) for fila in grupo}
+        for grupo in cohortes
+    ]
+    return len(set().union(*(
+        conjuntos[i].intersection(conjuntos[j])
+        for i in range(len(conjuntos))
+        for j in range(i + 1, len(conjuntos))
+    )))
+
+
 def verificar_particion(train, validacion):
     vistos = set()
     entradas_train, d_train = _filtrar(list(train), "TRAIN", vistos)
@@ -80,7 +97,11 @@ def verificar_particion(train, validacion):
         bool(entradas_train) and bool(entradas_valid)
         and not any(d_train.values()) and not any(d_valid.values())
     )
-    apta = separacion_cronologica and integridad and eventos_compartidos == 0
+    velas_compartidas = _velas_m1_compartidas(entradas_train, entradas_valid)
+    apta = (
+        separacion_cronologica and integridad
+        and eventos_compartidos == 0 and velas_compartidas == 0
+    )
     return {
         "modo": "PRECHECK_SEPARACION_SOLO_LECTURA",
         "train_validos": len(entradas_train),
@@ -95,6 +116,7 @@ def verificar_particion(train, validacion):
         ),
         "separacion_cronologica_estricta": separacion_cronologica,
         "eventos_compartidos": eventos_compartidos,
+        "velas_m1_compartidas": velas_compartidas,
         "descartes": descartes,
         "apta_para_experimento_cronologico": apta,
         "permiso_generar_memoria_productiva": False,
@@ -129,6 +151,7 @@ def verificar_tres_particiones(train, validacion, oos):
         bool(train_ok) and bool(valid_ok) and bool(oos_ok)
         and not any(c for grupo in descartes.values() for c in grupo.values())
     )
+    velas_compartidas = _velas_m1_compartidas(train_ok, valid_ok, oos_ok)
     return {
         "modo": "PRECHECK_TRAIN_VALIDACION_OOS_SOLO_LECTURA",
         "train_validos": len(train_ok),
@@ -152,7 +175,8 @@ def verificar_tres_particiones(train, validacion, oos):
         ),
         "separacion_cronologica_estricta": orden,
         "descartes": descartes,
-        "apta_para_experimento_cronologico": bool(orden and integridad),
+        "velas_m1_compartidas": velas_compartidas,
+        "apta_para_experimento_cronologico": bool(orden and integridad and velas_compartidas == 0),
         "oos_reservado_sin_entrenamiento": True,
         "permiso_generar_memoria_productiva": False,
         "entrenamiento_ejecutado": False,
