@@ -1,4 +1,4 @@
-"""Comparación causal exploratoria de UNA regla congelada entre bloques PRACTICE.
+"""Comparación descriptiva exploratoria de UNA regla congelada entre bloques PRACTICE.
 
 Lee informes completos de 20 operaciones previamente ejecutadas y cerradas.
 Nunca envía órdenes, entrena memoria ni modifica la selección LIVE.
@@ -123,12 +123,20 @@ def comparar_bloques(bloques, minimo_train=4):
         (sum(op["pnl"] for op in ops), categoria, len(ops))
         for categoria, ops in categorias.items() if len(ops) >= minimo_train
     ]
+    # "Menor PnL" NO equivale a "perdedor": una cohorte con +10
+    # frente a otra con +300 no justifica recomendar excluir la primera.
+    # Tampoco se elige un filtro desde TEST para fabricar una mejora.
     candidatas.sort(key=lambda item: (item[0], item[1]))
-    if not candidatas:
+    if not candidatas or candidatas[0][0] >= 0:
         return {
-            "estado": "SIN_CATEGORIAS_TRAIN_CON_MUESTRA",
+            "estado": (
+                "SIN_CATEGORIAS_TRAIN_CON_MUESTRA" if not candidatas
+                else "SIN_CATEGORIA_PERDEDORA_EN_TRAIN"
+            ),
             "train": _metricas(train), "test": _metricas(test),
+            "hipotesis_descartada_por_falta_de_perdida": bool(candidatas),
             "autoriza_operaciones": False,
+            "cambios_en_selector": False,
         }
     _, categoria, n_train = candidatas[0]
     train_excluidas = [x for x in train if x["accion_precio"] == categoria]
