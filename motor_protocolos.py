@@ -533,6 +533,8 @@ def _protocolo_sweep(velas, idx, senal):
         return None, "CANCELADA_SWEEP_SIMPLE"
 
     if subtipo == "sweep_ruptura_confirmable":
+        fin_media = min(objetivo + 1, fin)
+
         for j in range(inicio, fin):
             if confirmacion_fuerte(j):
                 return (
@@ -541,10 +543,7 @@ def _protocolo_sweep(velas, idx, senal):
                     "IMPULSO_TIMING_IA",
                 )
 
-        fin_media = min(objetivo + 1, fin)
-
-        for j in range(inicio, fin_media):
-            if confirmacion_media(j):
+            if j < fin_media and confirmacion_media(j):
                 return (
                     j,
                     "PROTOCOLO_SWEEP_RUPTURA_CONFIRMABLE_"
@@ -565,7 +564,6 @@ def _protocolo_sweep(velas, idx, senal):
                     "CONFIRMADO_TIMING_IA",
                 )
 
-        for j in range(inicio, fin):
             if confirmacion_fuerte(j):
                 return (
                     j,
@@ -575,6 +573,8 @@ def _protocolo_sweep(velas, idx, senal):
 
         return None, "CANCELADA_SWEEP_AGOTAMIENTO_SIN_CONFIRMACION"
 
+    fin_media = min(objetivo + 1, fin)
+
     for j in range(inicio, fin):
         if confirmacion_fuerte(j):
             return (
@@ -582,10 +582,7 @@ def _protocolo_sweep(velas, idx, senal):
                 "PROTOCOLO_SWEEP_RUPTURA_IMPULSO_TIMING_IA",
             )
 
-    fin_media = min(objetivo + 1, fin)
-
-    for j in range(inicio, fin_media):
-        if confirmacion_media(j):
+        if j < fin_media and confirmacion_media(j):
             return (
                 j,
                 "PROTOCOLO_SWEEP_CONFIRMACION_MEDIA_TIMING_IA",
@@ -653,7 +650,6 @@ def _protocolo_choch(velas, idx, senal):
                 "PROTOCOLO_CHOCH_RUPTURA_IMPULSO_ESPERA_2",
             )
 
-    for j in range(inicio_choch, fin):
         if (
             _pullback_recuperado(velas, j, direccion)
             and _impulso(velas[j], direccion)
@@ -894,9 +890,10 @@ def _protocolo_ruptura_resistencia(velas, idx, senal):
         velas,
     )
 
-    # Nivel 1: ruptura estructural acompañada de impulso.
+    # Evalúa cada vela por orden temporal para evitar que una señal
+    # posterior reemplace una confirmación que ya estaba completa.
     for j in range(inicio, fin):
-        if (
+        ruptura_estructural = (
             _ruptura_micro(velas, j, direccion)
             and _ruptura_estructural_confirmada(
                 velas,
@@ -904,37 +901,38 @@ def _protocolo_ruptura_resistencia(velas, idx, senal):
                 senal,
                 direccion,
             )
-            and _impulso(velas[j], direccion)
+        )
+
+        if ruptura_estructural and _impulso(
+            velas[j],
+            direccion,
         ):
             return (
                 j,
                 "PROTOCOLO_RUPTURA_RESISTENCIA_CONFIRMADA_IMPULSO",
             )
 
-    # Nivel 2: ruptura seguida de conservación del nivel, siempre
-    # dentro de la ventana temporal permitida.
-    for j in range(inicio, fin):
+        if j <= inicio or j > objetivo or j >= len(velas) - 1:
+            continue
+
+        idx_ruptura = j - 1
         if not (
-            _ruptura_micro(velas, j, direccion)
+            _ruptura_micro(
+                velas,
+                idx_ruptura,
+                direccion,
+            )
             and _ruptura_estructural_confirmada(
                 velas,
-                j,
+                idx_ruptura,
                 senal,
                 direccion,
             )
         ):
             continue
 
-        idx_confirmacion = j + 1
-
-        if idx_confirmacion > objetivo:
-            continue
-
-        if idx_confirmacion >= len(velas) - 1:
-            continue
-
-        vela_ruptura = velas[j]
-        vela_confirmacion = velas[idx_confirmacion]
+        vela_ruptura = velas[idx_ruptura]
+        vela_confirmacion = velas[j]
 
         if direccion == "call":
             conserva_nivel = (
@@ -957,7 +955,7 @@ def _protocolo_ruptura_resistencia(velas, idx, senal):
 
         if conserva_nivel and confirma_direccion:
             return (
-                idx_confirmacion,
+                j,
                 "PROTOCOLO_RUPTURA_RESISTENCIA_CONFIRMADA_CONTINUIDAD",
             )
 
