@@ -77,6 +77,37 @@ def main():
             "ARRANQUE BLOQUEADO: preflight PRACTICE inseguro: "
             + ",".join(preflight["motivos"])
         )
+    from config import (
+        MODO_CUENTA,
+        CONTROL_BLOQUES_20_PRACTICE,
+        MONTO_BASE,
+    )
+    from control_bloques_20_practice import LIMITE as LIMITE_BLOQUE20
+    from riesgo_sesion import stop_loss_experimento_practice
+    experimento_bootstrap = (
+        os.getenv("BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE") == "1"
+    )
+    stop_loss_sesion = stop_loss_experimento_practice(
+        STOP_LOSS,
+        modo_cuenta=MODO_CUENTA,
+        control_bloques_20=CONTROL_BLOQUES_20_PRACTICE,
+        experimento_bootstrap=experimento_bootstrap,
+        solo_observacion=os.getenv("BOOTIQ_SOLO_OBSERVACION") == "1",
+        limite_perdida=os.getenv(
+            "BOOTIQ_EXPERIMENTO_MAX_PERDIDA_PRACTICE"
+        ),
+        exposicion_maxima=MONTO_BASE * LIMITE_BLOQUE20,
+    )
+    if experimento_bootstrap:
+        print(
+            "BOOTIQ EXPERIMENTO PRACTICE | aperturas maximas:",
+            LIMITE_BLOQUE20,
+            "| monto por orden:",
+            MONTO_BASE,
+            "| perdida maxima:",
+            abs(stop_loss_sesion),
+            flush=True,
+        )
     # Informar claramente: el inicio de observacion no significa
     # que exista evidencia estadistica para abrir nuevas ordenes.
     print(
@@ -95,7 +126,7 @@ def main():
 
     # Una ejecucion = un bloque PRACTICE de 20 aperturas confirmadas.
     # Nunca elimina historial previo ni afecta la cuenta REAL.
-    from config import MODO_CUENTA, HISTORIAL_CSV, CONTROL_BLOQUES_20_PRACTICE
+    from config import HISTORIAL_CSV
     from control_bloques_20_practice import (
         iniciar as iniciar_bloque20,
         cupo_alcanzado as cupo_bloque20,
@@ -194,7 +225,7 @@ def main():
                 estado.sombra_vela_ronda,
             )
         except Exception as error:
-            print("SOMBRA ESTADO NO DISPONIBLE:", type(error).__name__, flush=True)
+            print("SOMBRA ESTADO NO DISPONIBLE:", repr(error), flush=True)
 
     # Controlar la frecuencia real de consultas al broker.
     # El balance se consulta como máximo una vez cada 10 segundos.
@@ -359,7 +390,7 @@ def main():
         bloqueo_previo_sesion = motivo_bloqueo_sesion(
             estado.balance_inicial,
             balance_actual,
-            STOP_LOSS,
+            stop_loss_sesion,
             STOP_WIN,
         )
         if bloqueo_previo_sesion is not None:
@@ -752,7 +783,7 @@ def main():
         if (
             balance_actual is not None
             and estado.balance_inicial is not None
-            and ganancia_neta <= STOP_LOSS
+            and ganancia_neta <= stop_loss_sesion
         ):
             print(
                 "Stop loss alcanzado. "

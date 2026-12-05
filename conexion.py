@@ -7,9 +7,10 @@ from iqoptionapi.stable_api import IQ_Option
 import estado
 from config import EMAIL, PASSWORD, MODO_CUENTA
 _lock_reconexion = threading.Lock()
+MAX_INTENTOS_OPCODE_INICIO = 3
 
 def actualizar_activos_opcode(
-    max_intentos=None,
+    max_intentos=MAX_INTENTOS_OPCODE_INICIO,
     espera_inicial=5.0,
     espera_maxima=60.0,
 ):
@@ -90,7 +91,8 @@ def conectar():
 
     if not check:
         print("Error conectando:", reason, flush=True)
-        sys.exit()
+        if not reconectar_iq(intentos=3, forzar=True):
+            sys.exit()
 
     print("Conectado correctamente", flush=True)
 
@@ -150,7 +152,8 @@ def conectar():
     if not actualizar_activos_opcode():
         raise RuntimeError(
             "ARRANQUE BLOQUEADO: IQ Option no entregó los "
-            "OPCODE binary/turbo después del reintento de conexión. "
+            "OPCODE binary/turbo después de "
+            f"{MAX_INTENTOS_OPCODE_INICIO} intentos acotados. "
             "No es seguro iniciar el escáner sin IDs de activos."
         )
 

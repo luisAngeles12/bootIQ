@@ -1,5 +1,7 @@
 """R9-15: comparador IQ offline; sin login, órdenes ni memoria."""
 import csv
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,6 +40,20 @@ def _iq(oid, pnl="20.75", mode="PRACTICE", state="CERRADA",
 
 
 class ConciliacionOfflineIQFase9Tests(unittest.TestCase):
+    def test_punto_entrada_directo_disponible_desde_raiz(self):
+        raiz = Path(__file__).resolve().parents[1]
+        script = raiz / "scripts" / "conciliar_exportacion_iq_fase9.py"
+        resultado = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            cwd=str(raiz),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            timeout=15,
+        )
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertIn("exportacion_iq_normalizada", resultado.stdout)
+
     def analizar(self, tmp, bot, iq):
         ruta_bot = _crear(tmp, "bot.csv", BOT, bot)
         ruta_iq = _crear(tmp, "iq.csv", IQ, iq)

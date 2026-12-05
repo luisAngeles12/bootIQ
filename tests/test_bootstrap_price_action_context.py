@@ -2,7 +2,9 @@
 
 Solo usa velas sinteticas y stubs. No se conecta al broker.
 """
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import bootstrap_practice as b
@@ -48,6 +50,13 @@ class DetectorContratoZonaTest(unittest.TestCase):
     def setUp(self):
         # Ejercitar el contrato estructural legado con opt-in experimental.
         # R9-05 mantiene desactivado bootstrap en configuracion oficial.
+        self.reportes_temporales = tempfile.TemporaryDirectory()
+        self.addCleanup(self.reportes_temporales.cleanup)
+        reportes = patch.object(
+            b, "REPORTES_BLOQUES_DIR", Path(self.reportes_temporales.name)
+        )
+        reportes.start()
+        self.addCleanup(reportes.stop)
         habilitacion = patch.object(
             b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", True
         )

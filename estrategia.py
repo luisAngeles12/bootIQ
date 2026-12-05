@@ -1773,7 +1773,7 @@ def evaluar_senal_candidata(activo, ctx, senal):
             from auditoria_candidatas_sombra_practice import registrar_candidata
             registrar_candidata(senal, ctx)
         except Exception as e:
-            print("SOMBRA REGISTRO NO DISPONIBLE:", type(e).__name__, flush=True)
+            print("SOMBRA REGISTRO NO DISPONIBLE:", repr(e), flush=True)
 
         return None
 
@@ -1876,7 +1876,7 @@ def analizar_activo(
             from auditoria_candidatas_sombra_practice import resolver_candidatas
             resolver_candidatas(activo, ctx)
         except Exception as e:
-            print("SOMBRA CIERRE NO DISPONIBLE:", type(e).__name__, flush=True)
+            print("SOMBRA CIERRE NO DISPONIBLE:", repr(e), flush=True)
 
     inicio_mercado_d76d = (
         _time_d76d.perf_counter()

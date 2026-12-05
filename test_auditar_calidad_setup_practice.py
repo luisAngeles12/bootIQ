@@ -5,6 +5,80 @@ from auditar_calidad_setup_practice import analizar, _rama_reaccion, _rama_reacc
 
 
 class CalidadSetupPracticeTests(unittest.TestCase):
+    def test_combinaciones_se_eligen_en_train_y_se_miden_en_test(self):
+        def fila(order_id, fecha, modo, calidad, pa_tipo, resultado):
+            return {
+                "fecha": fecha,
+                "estado": "CERRADA",
+                "estado_operacion": "OPERADA_DIRECTA",
+                "modo_cuenta_configurado": modo,
+                "order_id": order_id,
+                "direccion": "call",
+                "resultado": resultado,
+                "calidad_setup": calidad,
+                "pa_tipo": pa_tipo,
+                "patron": "pullback alcista a EMA",
+                "tipo_setup": "CONTINUACION",
+                "familia_setup": "CONTINUACION",
+                "accion_precio": "CALL_ZONA_NEUTRA",
+                "directa_ruta_validada": "False",
+            }
+
+        filas = [
+            fila("A1", "2026-11-16 10:00:00", "PRACTICE",
+                 "BUENA", "SIN_CONTEXTO_CLARO", "20.75"),
+            fila("A2", "2026-11-17 10:00:00", "PRACTICE",
+                 "BUENA", "SIN_CONTEXTO_CLARO", "-25"),
+            fila("A3", "2026-11-29 10:00:00", "PRACTICE",
+                 "BUENA", "SIN_CONTEXTO_CLARO", "20.75"),
+            fila("B1", "2026-11-29 10:01:00", "PRACTICE",
+                 "PREMIUM", "IMPULSO_ALCISTA_MEDIO", "20.75"),
+            fila("L1", "2026-11-16 10:02:00", "",
+                 "BUENA", "SIN_CONTEXTO_CLARO", "20.75"),
+        ]
+
+        salida = analizar(
+            filas,
+            corte_train="2026-11-28",
+            solo_modo_practice=True,
+            minimo_muestra_combinacion=2,
+        )
+        combinaciones = salida["combinaciones_senales"]["combinaciones"]
+        candidata = next(
+            item for item in combinaciones
+            if item["campos"] == ["calidad_setup", "pa_tipo"]
+            and item["valores"] == ["BUENA", "SIN_CONTEXTO_CLARO"]
+        )
+
+        self.assertEqual(salida["total"], 4)
+        self.assertEqual(
+            salida["ruta_directa_historica"]["TRAIN"]["NO_VALIDADA"]["n"],
+            2,
+        )
+        self.assertEqual(
+            salida["ruta_directa_historica"]["TEST"]["NO_VALIDADA"]["n"],
+            2,
+        )
+        self.assertEqual(candidata["train"]["n"], 2)
+        self.assertEqual(candidata["train"]["wins"], 1)
+        self.assertEqual(candidata["test"]["n"], 1)
+        self.assertEqual(candidata["test"]["wins"], 1)
+        self.assertFalse(salida["autoriza_operaciones"])
+        self.assertFalse(
+            salida["combinaciones_senales"]["autoriza_operaciones"]
+        )
+        self.assertFalse(any(
+            item["valores"] == ["PREMIUM", "IMPULSO_ALCISTA_MEDIO"]
+            for item in combinaciones
+            if item["campos"] == ["calidad_setup", "pa_tipo"]
+        ))
+
+    def test_minimo_muestra_combinacion_debe_ser_positivo(self):
+        with self.assertRaisesRegex(
+            ValueError, "MINIMO_MUESTRA_COMBINACION_DEBE_SER_POSITIVO"
+        ):
+            analizar([], minimo_muestra_combinacion=0)
+
     def test_etiquetas_y_procedencia_sin_autoridad(self):
         filas = [
             {

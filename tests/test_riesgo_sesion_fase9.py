@@ -2,10 +2,75 @@
 import unittest
 from pathlib import Path
 
-from riesgo_sesion import motivo_bloqueo_sesion
+from riesgo_sesion import (
+    motivo_bloqueo_sesion,
+    stop_loss_experimento_practice,
+)
 
 
 class RiesgoSesionFase9Tests(unittest.TestCase):
+    def test_experimento_practice_aplica_perdida_maxima_sin_alterar_config(self):
+        self.assertEqual(
+            stop_loss_experimento_practice(
+                -1000,
+                modo_cuenta="PRACTICE",
+                control_bloques_20=True,
+                experimento_bootstrap=True,
+                solo_observacion=False,
+                limite_perdida="500",
+                exposicion_maxima=500,
+            ),
+            -500,
+        )
+        self.assertEqual(
+            stop_loss_experimento_practice(
+                -100,
+                modo_cuenta="PRACTICE",
+                control_bloques_20=True,
+                experimento_bootstrap=True,
+                solo_observacion=False,
+                limite_perdida="500",
+                exposicion_maxima=500,
+            ),
+            -100,
+        )
+
+    def test_experimento_bootstrap_falla_cerrado_si_presupuesto_no_es_seguro(self):
+        argumentos = {
+            "modo_cuenta": "PRACTICE",
+            "control_bloques_20": True,
+            "experimento_bootstrap": True,
+            "solo_observacion": False,
+            "limite_perdida": "500",
+            "exposicion_maxima": 500,
+        }
+        for cambio in (
+            {"modo_cuenta": "REAL"},
+            {"control_bloques_20": False},
+            {"solo_observacion": True},
+            {"limite_perdida": "nan"},
+            {"limite_perdida": "0"},
+            {"exposicion_maxima": 501},
+        ):
+            with self.subTest(cambio=cambio), self.assertRaises(ValueError):
+                stop_loss_experimento_practice(-1000, **{
+                    **argumentos, **cambio
+                })
+
+    def test_sin_experimento_conserva_stop_loss_configurado(self):
+        self.assertEqual(
+            stop_loss_experimento_practice(
+                -1000,
+                modo_cuenta="PRACTICE",
+                control_bloques_20=True,
+                experimento_bootstrap=False,
+                solo_observacion=True,
+                limite_perdida=None,
+                exposicion_maxima=500,
+            ),
+            -1000,
+        )
+
     def test_stop_loss_con_ultimo_balance_conocido(self):
         self.assertEqual(
             motivo_bloqueo_sesion(1000, 0, -1000, 3000),

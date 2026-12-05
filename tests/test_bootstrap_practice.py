@@ -1,6 +1,9 @@
 """Pruebas de permiso bootstrap PRACTICE (sin ordenes ni red)."""
+import json
+import tempfile
 import unittest
 from itertools import product
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import bootstrap_practice as b
@@ -39,6 +42,13 @@ class BootstrapPracticeTest(unittest.TestCase):
     def setUp(self):
         # Las pruebas históricas ejercitan los filtros de la excepción
         # con autorización experimental explícita, no el valor de producción.
+        self.reportes_temporales = tempfile.TemporaryDirectory()
+        self.addCleanup(self.reportes_temporales.cleanup)
+        self.reportes_path = patch.object(
+            b, "REPORTES_BLOQUES_DIR", Path(self.reportes_temporales.name)
+        )
+        self.reportes_path.start()
+        self.addCleanup(self.reportes_path.stop)
         self.bootstrap_habilitado = patch.object(
             b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", True
         )
@@ -77,6 +87,35 @@ class BootstrapPracticeTest(unittest.TestCase):
         with patch.object(b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", False):
             with patch.dict("os.environ", {"BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE": "0"}):
                 self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+
+    def test_informe_practice_fallido_desarma_bootstrap_persistente(self):
+        with tempfile.TemporaryDirectory() as temp:
+            carpeta = Path(temp)
+            informe = carpeta / "bloque20_fallido.json"
+            informe.write_text(json.dumps({
+                "estado": "BLOQUE_20_CERRADO",
+                "objetivo_60_pct_y_neto": False,
+            }), encoding="utf-8")
+            with patch.object(b, "REPORTES_BLOQUES_DIR", carpeta):
+                self.assertTrue(b._hay_bloque_practice_fallido())
+                with patch.object(b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", True):
+                    self.assertFalse(
+                        b.habilitable_sin_memoria(
+                            evidencia(), decision_sin_datos()
+                        )
+                    )
+
+    def test_informe_inconcluso_o_ilegible_desarma_bootstrap(self):
+        with tempfile.TemporaryDirectory() as temp:
+            carpeta = Path(temp)
+            informe = carpeta / "bloque20_incompleto.json"
+            informe.write_text("{", encoding="utf-8")
+            with patch.object(b, "REPORTES_BLOQUES_DIR", carpeta):
+                self.assertTrue(b._hay_bloque_practice_fallido())
+                informe.write_text(json.dumps({
+                    "estado": "INFORME_INCOMPLETO_NO_CONCLUYENTE",
+                }), encoding="utf-8")
+                self.assertTrue(b._hay_bloque_practice_fallido())
 
     def test_no_puede_usarse_en_real(self):
         with patch.object(b, "MODO_CUENTA", "REAL"):

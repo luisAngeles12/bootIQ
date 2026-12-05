@@ -57,11 +57,18 @@ def evaluar_fuentes(ruta_cierres=RUTA_CIERRES, ruta_rechazadas=RUTA_RECHAZADAS):
                         or m.get("neto", 0) <= 0
                     )
                 ],
+                "fechas_sin_zona_horaria": resultado.get(
+                    "descartes", {}
+                ).get("FECHA_SIN_ZONA_HORARIA", 0),
                 "cumple_oos": candidato.get("supera_objetivo_oos", False),
                 "autoriza_operaciones": False,
             }
     except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
-        informe["cierres"] = {"estado": "ERROR_ANALISIS", "error": type(exc).__name__}
+        informe["cierres"] = {
+            "estado": "ERROR_ANALISIS",
+            "error": type(exc).__name__,
+            "detalle": str(exc),
+        }
 
     try:
         filas = _leer(ruta_rechazadas)
@@ -96,7 +103,8 @@ def lineas(resumen):
         "EVIDENCIA PRACTICE | cierres: {estado} | validas: {operaciones_validas} | "
         "TRAIN candidatos: {candidatos_train} | candidato: {candidato_train} | "
         "TEST: n={test_n}, WR={test_wr}, PnL={test_neto} | "
-        "dias={dias_oos}, constantes={jornadas_oos_estables}, "
+        "dias={dias_oos}, sin_zona_horaria={fechas_sin_zona_horaria}, "
+        "constantes={jornadas_oos_estables}, "
         "dias_fallidos={dias_oos_fallidos} | cumple OOS: {cumple_oos}".format(
             operaciones_validas=cierres.get("operaciones_validas", 0),
             candidatos_train=cierres.get("candidatos_train", 0),
@@ -105,6 +113,7 @@ def lineas(resumen):
             test_wr=cierres.get("test_wr"),
             test_neto=cierres.get("test_neto"),
             dias_oos=cierres.get("dias_oos", 0),
+            fechas_sin_zona_horaria=cierres.get("fechas_sin_zona_horaria", 0),
             jornadas_oos_estables=cierres.get("jornadas_oos_estables", False),
             dias_oos_fallidos=cierres.get("dias_oos_fallidos", []),
             cumple_oos=cierres.get("cumple_oos", False),

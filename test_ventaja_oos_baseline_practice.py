@@ -1,12 +1,14 @@
 """La meta 60% no se declara ganada si la ventaja OOS es inferior al baseline."""
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from analizar_oportunidades_integrales_practice import analizar
 
 
 def _fila(dia, minuto, patron, gana):
-    fecha = datetime(2026, 11, 1) + timedelta(days=dia, minutes=minuto)
+    fecha = datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(
+        days=dia, minutes=minuto
+    )
     return {
         "fecha": fecha.isoformat(sep=" "),
         "modo_cuenta_configurado": "PRACTICE",

@@ -1,7 +1,8 @@
 """Construye memoria V3 candidata con cierres reales PRACTICE, no ficticios.
 
 Convierte PnL numerico del historial a WIN/LOSS del generador oficial.
-Mantiene el orden temporal: TRAIN cerrado antes de TEST por dias completos.
+Mantiene la particion temporal por dias. Fechas locales sin zona y fechas
+UTC solo se combinan cuando sus rangos quedan separados con margen seguro.
 No activa, copia ni reemplaza la memoria oficial del bot.
 """
 import argparse
@@ -11,7 +12,7 @@ import math
 import os
 import tempfile
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import motor_aprendizaje_historico as mah
@@ -39,7 +40,44 @@ def _es_practice_declarado(fila):
     return len(oid) == 11 and oid.isascii() and oid.isdigit()
 
 
-def _limpiar(filas):
+def _fecha_tiene_zona(fecha):
+    return fecha.tzinfo is not None and fecha.utcoffset() is not None
+
+
+def _validar_separacion_zonas(filas):
+    fechas_locales = [x[0].date() for x in filas if not _fecha_tiene_zona(x[0])]
+    fechas_utc = [
+        x[0].astimezone(timezone.utc).date()
+        for x in filas if _fecha_tiene_zona(x[0])
+    ]
+    if not fechas_locales or not fechas_utc:
+        return False
+
+    # Tres dias de distancia evitan invertir el orden por una zona desconocida.
+    margen = timedelta(days=2)
+    if (
+        max(fechas_locales) + margen < min(fechas_utc)
+        or max(fechas_utc) + margen < min(fechas_locales)
+    ):
+        return True
+    raise ValueError("ZONAS_HORARIAS_NO_ORDENABLES")
+
+
+def _clave_temporal(fecha):
+    if _fecha_tiene_zona(fecha):
+        return fecha.astimezone(timezone.utc).replace(tzinfo=None)
+    return fecha
+
+
+def _timestamp_orden_temporal(fecha):
+    if not _fecha_tiene_zona(fecha):
+        # Para marcas locales sin zona, el epoch solo preserva orden; no
+        # afirma que el horario original estuviera expresado en UTC.
+        fecha = fecha.replace(tzinfo=timezone.utc)
+    return fecha.timestamp()
+
+
+def _limpiar(filas, *, exigir_zona_horaria=False):
     vistos, duplicados, descartes, validos = set(), set(), Counter(), []
     for fila in filas:
         modo = str(fila.get("modo_cuenta_configurado") or "").strip().upper()
@@ -67,11 +105,18 @@ def _limpiar(filas):
             fecha = datetime.fromisoformat(str(fila.get("fecha") or "").replace("Z", "+00:00"))
             if not math.isfinite(pnl):
                 raise ValueError("PNL_INVALIDO")
+            if _fecha_tiene_zona(fecha):
+                fecha = fecha.astimezone(timezone.utc)
         except (ValueError, TypeError, OverflowError):
             descartes["FECHA_O_PNL_INVALIDO"] += 1
             continue
         if pnl == 0:
             descartes["EMPATE"] += 1
+            continue
+        if exigir_zona_horaria and (
+            fecha.tzinfo is None or fecha.utcoffset() is None
+        ):
+            descartes["FECHA_SIN_ZONA_HORARIA"] += 1
             continue
         # Prevenir convertir cierres sin contexto operable en muestras espurias.
         if str(fila.get("direccion") or "").lower().strip() not in ("call", "put"):
@@ -91,9 +136,8 @@ def _limpiar(filas):
     if duplicados:
         validos = [fila for fila in validos if fila[1] not in duplicados]
         descartes["ORDENES_AMBIGUAS_EXCLUIDAS"] = len(duplicados)
-    if len({fecha.tzinfo is None for fecha, *_ in validos}) > 1:
-        raise ValueError("ZONAS_HORARIAS_MIXTAS")
-    validos.sort(key=lambda x: (x[0], x[1]))
+    _validar_separacion_zonas(validos)
+    validos.sort(key=lambda x: (_clave_temporal(x[0]), x[1]))
     # Separar recuento de inclusion de las causas de descarte.
     atribuidos = sum(
         x[3]["_procedencia_practice_auditoria"] == "USUARIO_DECLARADO_LEGADO_SIN_MODO"
@@ -125,8 +169,17 @@ def preparar_candidata(filas, carpeta="experimentos_fase5", minimo_train=20,
     corte = dias[max(0, int(len(dias)*0.7)-1)]
     train = [x for x in validos if x[0].date().isoformat() <= corte]
     test = [x for x in validos if x[0].date().isoformat() > corte]
+    zonas_separadas = _validar_separacion_zonas(validos)
     reporte = {"modo": "MEMORIA_CANDIDATA_DE_CIERRES_REALES_PRACTICE",
                "corte_train_inclusivo": corte,
+               "metodo_particion_temporal": (
+                   "GRUPOS_DE_ZONA_SEPARADOS" if zonas_separadas
+                   else "DIAS_COMPLETOS"
+               ),
+               "marcas_sin_zona_horaria": {
+                   "train": sum(not _fecha_tiene_zona(x[0]) for x in train),
+                   "test": sum(not _fecha_tiene_zona(x[0]) for x in test),
+               },
                "train": _resumen(train), "test_oos": _resumen(test),
                "descartes": descartes,
                "procedencia_legado": {
@@ -147,7 +200,7 @@ def preparar_candidata(filas, carpeta="experimentos_fase5", minimo_train=20,
     for fecha, oid, pnl, fila in train:
         copia = dict(fila)
         copia["resultado"] = "WIN" if pnl > 0 else "LOSS"
-        copia["fecha"] = str(fecha.timestamp())
+        copia["fecha"] = str(_timestamp_orden_temporal(fecha))
         copia["es_hipotetico"] = False
         datos.append(copia)
     destino_dir = Path(carpeta).resolve()

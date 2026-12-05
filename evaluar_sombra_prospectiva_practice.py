@@ -11,6 +11,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from trazabilidad_rondas_sombra import auditar_intentos
+
 ESTADO_VALIDO = "HIPOTETICO_VELA_COMPLETA_SIN_FILL"
 
 
@@ -140,12 +142,67 @@ def evaluar(filas):
     }
 
 
+def evaluar_sesion(filas, run_id, ruta_ledger):
+    """Evalua candidatas de un run solo si su ronda tiene cierre validado unico."""
+    ruta_ledger = Path(ruta_ledger)
+    if not ruta_ledger.is_file():
+        raise FileNotFoundError(ruta_ledger)
+
+    eventos = []
+    with ruta_ledger.open(encoding="utf-8") as archivo:
+        for linea in archivo:
+            if linea.strip():
+                eventos.append(json.loads(linea))
+
+    run_id = str(run_id)
+    if not any(str(evento.get("run_id")) == run_id for evento in eventos):
+        raise ValueError("RUN_ID_SOMBRA_NO_ENCONTRADO")
+
+    ids_sesion = {
+        str(evento.get("candidato_id") or "")
+        for evento in eventos
+        if str(evento.get("run_id")) == run_id
+        and evento.get("evento") == "CANDIDATA"
+        and evento.get("candidato_id")
+    }
+    estados = auditar_intentos(ruta_ledger)["ids_por_estado"]
+    ids_validados = {
+        candidato_id for candidato_id in ids_sesion
+        if estados.get(candidato_id) == "ANALISIS_VALIDADO"
+    }
+    filas = list(filas)
+    seleccionadas = [
+        fila for fila in filas
+        if str(fila.get("id") or "").strip() in ids_validados
+    ]
+    return {
+        "tipo": "EVALUACION_SESION_SOMBRA_PRACTICE",
+        "run_id": run_id,
+        "candidatas_en_sesion": len(ids_sesion),
+        "candidatas_con_trazabilidad_unica_validada": len(ids_validados),
+        "filas_seleccionadas": len(seleccionadas),
+        "filas_excluidas": len(filas) - len(seleccionadas),
+        "evaluacion": evaluar(seleccionadas),
+        "autoriza_operaciones": False,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("csv", nargs="?", default="auditoria_candidatas_sombra_practice.csv")
+    p.add_argument(
+        "--run-id",
+        help="Aisla un run_id y excluye candidatas sin analisis validado unico.",
+    )
+    p.add_argument("--ledger", default="trazabilidad_rondas_sombra.jsonl")
     args = p.parse_args()
     with Path(args.csv).open(encoding="utf-8-sig", newline="") as f:
-        resultado = evaluar(csv.DictReader(f))
+        filas = list(csv.DictReader(f))
+    resultado = (
+        evaluar_sesion(filas, args.run_id, args.ledger)
+        if args.run_id is not None
+        else evaluar(filas)
+    )
     print(json.dumps(resultado, indent=2, ensure_ascii=False))
 
 

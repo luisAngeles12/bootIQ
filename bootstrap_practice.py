@@ -3,12 +3,58 @@
 No declara evidencia estadistica, no cambia umbrales y nunca autoriza REAL.
 La conexion se verifica otra vez inmediatamente antes de enviar la orden.
 """
+import json
 import os
+from pathlib import Path
 
 from config import (
     MODO_CUENTA, MIN_PRIORIDAD_OPERAR, PERMITIR_BOOTSTRAP_SIN_MEMORIA,
     CONTROL_BLOQUES_20_PRACTICE,
 )
+
+REPORTES_BLOQUES_DIR = (
+    Path(__file__).resolve().parent / "reportes_bloques_20_practice"
+)
+
+
+def _hay_bloque_practice_fallido():
+    """Un bloque PRACTICE fallido o ilegible desarma el bootstrap futuro."""
+    try:
+        reportes = sorted(REPORTES_BLOQUES_DIR.glob("bloque20_*.json"))
+    except OSError as exc:
+        print(
+            "BOOTSTRAP BLOQUEADO | no se pudieron consultar informes PRACTICE:",
+            repr(exc),
+            flush=True,
+        )
+        return True
+
+    for ruta in reportes:
+        try:
+            with ruta.open(encoding="utf-8-sig") as archivo:
+                reporte = json.load(archivo)
+        except (OSError, ValueError) as exc:
+            print(
+                "BOOTSTRAP BLOQUEADO | informe PRACTICE ilegible:",
+                ruta.name,
+                repr(exc),
+                flush=True,
+            )
+            return True
+
+        if (
+            not isinstance(reporte, dict)
+            or reporte.get("estado") != "BLOQUE_20_CERRADO"
+            or reporte.get("objetivo_60_pct_y_neto") is not True
+        ):
+            print(
+                "BOOTSTRAP BLOQUEADO | bloque PRACTICE previo "
+                "incompleto o sin 60% y PnL positivo:",
+                ruta.name,
+                flush=True,
+            )
+            return True
+    return False
 
 
 def _permiso_experimental_practice():
@@ -18,19 +64,23 @@ def _permiso_experimental_practice():
     BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE=1 permite evaluar de nuevo
     exclusivamente los setups estructurales ya protegidos abajo, con
     limite de 20 aperturas PRACTICE y sin modificar el Cerebro V3.
-    NO certifica rentabilidad; el bloque bootstrap anterior perdio.
+    Un bloque fallido o inconcluso ya registrado desarma futuros bloques.
     """
     return (
         MODO_CUENTA == "PRACTICE"
         and CONTROL_BLOQUES_20_PRACTICE is True
         and os.getenv("BOOTIQ_SOLO_OBSERVACION") != "1"
         and os.getenv("BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE") == "1"
+        and not _hay_bloque_practice_fallido()
     )
+
 
 def habilitable_sin_memoria(evidencia, decision):
     # R9: el bloque oficial 20/20 bootstrap terminó con neto negativo.
     # La excepción queda suspendida por defecto hasta validación externa.
     # No afecta a las decisiones V3 con fuente estadística válida.
+    if _hay_bloque_practice_fallido():
+        return False
     if not PERMITIR_BOOTSTRAP_SIN_MEMORIA and not _permiso_experimental_practice():
         return False
     if MODO_CUENTA != "PRACTICE" or not isinstance(evidencia, dict):

@@ -16,6 +16,7 @@ def _resolver_real(registros):
     entorno = {
         "_leer": lambda _: registros,
         "_guardar": lambda _, filas: guardados.append([dict(x) for x in filas]),
+        "persistencia_habilitada": lambda: True,
         "RUTA_EVENTOS": "NO_USAR.csv",
     }
     exec(compile(ast.fix_missing_locations(ast.Module(
@@ -53,7 +54,10 @@ class TimestampsSombraPracticeTests(unittest.TestCase):
         modulo = ast.parse(ruta.read_text(encoding="utf-8"))
         funcion = next(n for n in modulo.body if isinstance(n, ast.FunctionDef)
                        and n.name == "registrar_candidata")
-        entorno = {"RUTA_EVENTOS": "NO_USAR.csv"}
+        entorno = {
+            "persistencia_habilitada": lambda: True,
+            "RUTA_EVENTOS": "NO_USAR.csv",
+        }
         exec(compile(ast.fix_missing_locations(ast.Module(
             body=[funcion], type_ignores=[])), str(ruta), "exec"), entorno)
         registrar = entorno["registrar_candidata"]

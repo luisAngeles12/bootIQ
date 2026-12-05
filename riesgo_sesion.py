@@ -5,6 +5,48 @@ No consulta al broker, no modifica umbrales ni autoriza operaciones.
 import math
 
 
+def stop_loss_experimento_practice(
+    stop_loss_configurado,
+    *,
+    modo_cuenta,
+    control_bloques_20,
+    experimento_bootstrap,
+    solo_observacion,
+    limite_perdida,
+    exposicion_maxima,
+):
+    """Valida el presupuesto efimero de un experimento bootstrap PRACTICE."""
+    if not experimento_bootstrap:
+        return stop_loss_configurado
+    if (
+        modo_cuenta != "PRACTICE"
+        or control_bloques_20 is not True
+        or solo_observacion
+    ):
+        raise ValueError("EXPERIMENTO_BOOTSTRAP_REQUIERE_PRACTICE_BLOQUE20")
+
+    try:
+        perdida = float(limite_perdida)
+        exposicion = float(exposicion_maxima)
+        stop_configurado = float(stop_loss_configurado)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("PRESUPUESTO_EXPERIMENTO_INVALIDO") from exc
+
+    if (
+        not all(math.isfinite(x) for x in (
+            perdida, exposicion, stop_configurado
+        ))
+        or perdida <= 0
+        or exposicion < 0
+        or stop_configurado >= 0
+    ):
+        raise ValueError("PRESUPUESTO_EXPERIMENTO_INVALIDO")
+    if exposicion > perdida:
+        raise ValueError("EXPOSICION_MAXIMA_SUPERA_LIMITE_PERDIDA")
+
+    return max(stop_configurado, -perdida)
+
+
 def motivo_bloqueo_sesion(balance_inicial, balance_actual, stop_loss, stop_win):
     """Devuelve el motivo para impedir nuevas entradas, o None si no hay stop.
 

@@ -1,7 +1,9 @@
 """Regresiones sin IQ Option, sin operaciones y sin cambios de decisiones."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from trazabilidad_rondas_sombra import registrar_evento, auditar_intentos
 from auditar_trazabilidad_sombra import auditar
@@ -16,6 +18,11 @@ class TestTrazabilidadRondasSombra(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.p = Path(tmp.name) / "rondas.jsonl"
+        persistencia = patch.dict(
+            os.environ, {"BOOTIQ_GUARDAR_AUDITORIA_SOMBRA": "1"}
+        )
+        persistencia.start()
+        self.addCleanup(persistencia.stop)
 
     def ev(self, evento, run="run1", intento=1, vela=100, candidato_id=""):
         return registrar_evento(evento, run, intento, vela, candidato_id=candidato_id, ruta=self.p)
@@ -77,6 +84,11 @@ class TestTrazabilidadRondasSombra(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ev("OPERAR")
         self.assertFalse(self.ev("CANDIDATA"))
+        self.assertFalse(self.p.exists())
+
+    def test_persistencia_desactivada_no_crea_ledger(self):
+        with patch.dict(os.environ, {"BOOTIQ_GUARDAR_AUDITORIA_SOMBRA": "0"}):
+            self.assertFalse(self.ev("INICIO"))
         self.assertFalse(self.p.exists())
 
     def test_candidata_antes_de_inicio_no_se_aprueba(self):

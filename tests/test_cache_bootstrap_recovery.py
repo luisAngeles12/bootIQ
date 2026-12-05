@@ -971,6 +971,31 @@ class CacheBootstrapRecoveryTests(unittest.TestCase):
 
         reconnect.assert_called_once_with(forzar=True)
 
+    def test_opcode_startup_has_a_finite_default_retry_limit(self):
+        class FakeIQ:
+            def __init__(self):
+                self.opcode_attempts = 0
+
+            def check_connect(self):
+                return True
+
+            def get_ALL_Binary_ACTIVES_OPCODE(self):
+                self.opcode_attempts += 1
+                raise RuntimeError("initialization unavailable")
+
+        iq = FakeIQ()
+        estado.Iq = iq
+
+        with patch.object(conexion.time, "sleep"):
+            self.assertFalse(
+                conexion.actualizar_activos_opcode(espera_inicial=0)
+            )
+
+        self.assertEqual(
+            iq.opcode_attempts,
+            conexion.MAX_INTENTOS_OPCODE_INICIO,
+        )
+
     def test_initialization_data_without_request_id_completes_single_pending_request(self):
         payload = {"turbo": {"actives": {}}}
         api = type("FakeAPI", (), {})()

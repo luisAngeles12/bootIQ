@@ -1,6 +1,9 @@
 """Regresiones del analizador de resultados hipoteticos en sombra."""
+import json
+import tempfile
 import unittest
-from evaluar_sombra_prospectiva_practice import evaluar
+from pathlib import Path
+from evaluar_sombra_prospectiva_practice import evaluar, evaluar_sesion
 
 
 def fila(i, resultado="WIN", calidad="HIPOTETICO_VELA_COMPLETA_SIN_FILL"):
@@ -11,6 +14,55 @@ def fila(i, resultado="WIN", calidad="HIPOTETICO_VELA_COMPLETA_SIN_FILL"):
 
 
 class EvaluacionSombraTests(unittest.TestCase):
+    def test_sesion_aisla_run_y_excluye_intentos_no_validados(self):
+        with tempfile.TemporaryDirectory() as directorio:
+            ledger = Path(directorio) / "ledger.jsonl"
+            eventos = [
+                {"evento": "INICIO", "run_id": "anterior",
+                 "intento": 1, "vela_ronda": 1, "candidato_id": ""},
+                {"evento": "CANDIDATA", "run_id": "anterior",
+                 "intento": 1, "vela_ronda": 1, "candidato_id": "vieja"},
+                {"evento": "ANALISIS_VALIDADO", "run_id": "anterior",
+                 "intento": 1, "vela_ronda": 1, "candidato_id": ""},
+                {"evento": "INICIO", "run_id": "nuevo",
+                 "intento": 1, "vela_ronda": 2, "candidato_id": ""},
+                {"evento": "CANDIDATA", "run_id": "nuevo",
+                 "intento": 1, "vela_ronda": 2, "candidato_id": "valida"},
+                {"evento": "ANALISIS_VALIDADO", "run_id": "nuevo",
+                 "intento": 1, "vela_ronda": 2, "candidato_id": ""},
+                {"evento": "INICIO", "run_id": "nuevo",
+                 "intento": 2, "vela_ronda": 3, "candidato_id": ""},
+                {"evento": "CANDIDATA", "run_id": "nuevo",
+                 "intento": 2, "vela_ronda": 3, "candidato_id": "incompleta"},
+                {"evento": "DESCARTADA", "run_id": "nuevo",
+                 "intento": 2, "vela_ronda": 3, "candidato_id": ""},
+            ]
+            ledger.write_text(
+                "".join(json.dumps(evento) + "\n" for evento in eventos),
+                encoding="utf-8",
+            )
+            filas = [
+                {**fila(1), "id": "vieja"},
+                {**fila(2), "id": "valida"},
+                {**fila(3), "id": "incompleta"},
+            ]
+
+            reporte = evaluar_sesion(filas, "nuevo", ledger)
+
+        self.assertEqual(reporte["candidatas_en_sesion"], 2)
+        self.assertEqual(reporte["candidatas_con_trazabilidad_unica_validada"], 1)
+        self.assertEqual(reporte["filas_seleccionadas"], 1)
+        self.assertEqual(reporte["filas_excluidas"], 2)
+        self.assertEqual(reporte["evaluacion"]["global"]["wins"], 1)
+        self.assertFalse(reporte["autoriza_operaciones"])
+
+    def test_sesion_inexistente_da_error_explicito(self):
+        with tempfile.TemporaryDirectory() as directorio:
+            ledger = Path(directorio) / "ledger.jsonl"
+            ledger.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "RUN_ID_SOMBRA_NO_ENCONTRADO"):
+                evaluar_sesion([], "desconocido", ledger)
+
     def test_12_de_20_es_60_pero_no_autoriza(self):
         r = evaluar([fila(i, "WIN" if i < 12 else "LOSS") for i in range(20)])
         self.assertEqual(r["global"]["winrate_pct"], 60.0)

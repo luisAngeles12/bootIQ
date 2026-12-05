@@ -2,7 +2,9 @@
 
 Solo pruebas con Cerebro y constructor simulados; nunca compra ni conecta.
 """
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import bootstrap_practice
@@ -53,6 +55,15 @@ class IntegracionBootstrapMemoriaFase8Tests(unittest.TestCase):
     def setUp(self):
         # Ejercitar el contrato estructural legado con opt-in experimental.
         # R9-05 mantiene desactivado bootstrap en configuracion oficial.
+        self.reportes_temporales = tempfile.TemporaryDirectory()
+        self.addCleanup(self.reportes_temporales.cleanup)
+        reportes = patch.object(
+            bootstrap_practice,
+            "REPORTES_BLOQUES_DIR",
+            Path(self.reportes_temporales.name),
+        )
+        reportes.start()
+        self.addCleanup(reportes.stop)
         habilitacion = patch.object(
             bootstrap_practice, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", True
         )

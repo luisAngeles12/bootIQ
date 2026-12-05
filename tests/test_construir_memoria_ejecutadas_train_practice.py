@@ -11,7 +11,7 @@ import construir_memoria_ejecutadas_train_practice as c
 def row(i, day, pnl, modo="PRACTICE", estado="CERRADA"):
     return {
         "order_id": str(i),
-        "fecha": f"2026-11-{day:02d} 12:00:00",
+        "fecha": f"2026-11-{day:02d}T12:00:00+00:00",
         "estado": estado, "modo_cuenta_configurado": modo,
         "estado_operacion": "OPERADA_DIRECTA",
         "resultado": str(pnl), "direccion": "call",
@@ -21,6 +21,53 @@ def row(i, day, pnl, modo="PRACTICE", estado="CERRADA"):
 
 
 class MemoriaCandidataTest(unittest.TestCase):
+    def test_particion_temporal_separa_grupos_utc_y_local_no_solapados(self):
+        rows = [
+            {
+                **row(day * 100 + k, day, 20.75 if k % 2 else -25),
+                "fecha": f"2026-11-{day:02d} 12:00:00",
+            }
+            for day in range(10, 14)
+            for k in range(10)
+        ]
+        rows.extend(
+            row(2000 + day * 100 + k, day, -25)
+            for day in range(20, 24)
+            for k in range(10)
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(c.mah, "_buscar_fuentes_aprendizaje",
+                              return_value=([], [])), patch.object(
+                              c.mah, "_seleccionar_fuente_principal",
+                              return_value=None):
+                resultado = c.preparar_candidata(rows, carpeta=tmp)
+
+        self.assertEqual(resultado["estado"], "CANDIDATA_AISLADA_CREADA")
+        self.assertEqual(resultado["metodo_particion_temporal"],
+                         "GRUPOS_DE_ZONA_SEPARADOS")
+        self.assertEqual(resultado["marcas_sin_zona_horaria"]["train"], 40)
+        self.assertEqual(resultado["marcas_sin_zona_horaria"]["test"], 0)
+        self.assertFalse(resultado["autoriza_operaciones"])
+
+    def test_particion_temporal_rechaza_grupos_de_zona_que_se_solapan(self):
+        rows = [
+            {
+                **row(day * 100 + k, day, -25),
+                "fecha": f"2026-11-{day:02d} 12:00:00",
+            }
+            for day in range(10, 14)
+            for k in range(10)
+        ]
+        rows.extend(
+            row(2000 + day * 100 + k, day, 20.75)
+            for day in range(12, 16)
+            for k in range(10)
+        )
+
+        with self.assertRaisesRegex(ValueError, "ZONAS_HORARIAS_NO_ORDENABLES"):
+            c.preparar_candidata(rows)
+
     def test_legado_usuario_declarado_solo_fechas_y_firma_conocidas(self):
         antigua = row("14463350071", 10, 20.75, modo="")
         antigua["origen_autoridad"] = "BOOTSTRAP_PRACTICE_SIN_HISTORIAL"

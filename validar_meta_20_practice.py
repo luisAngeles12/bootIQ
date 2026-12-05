@@ -139,9 +139,28 @@ def main():
     ap.add_argument("archivo", nargs="?", default="historial_bot.csv")
     args = ap.parse_args()
     with Path(args.archivo).open(encoding="utf-8-sig", newline="") as archivo:
-        print(json.dumps(verificar(csv.DictReader(archivo)),
-                         ensure_ascii=False, indent=2))
+        filas = csv.DictReader(archivo)
+        try:
+            reporte = verificar(filas)
+        except ValueError as exc:
+            if str(exc) != "ZONAS_HORARIAS_NO_ORDENABLES":
+                raise
+            print(json.dumps({
+                "tipo": "VALIDACION_META_60_CADA_20_PRACTICE",
+                "estado": "EVIDENCIA_NO_EVALUABLE",
+                "error": str(exc),
+                "evidencia_objetivo_60_por_bloques": False,
+                "autoriza_operaciones": False,
+                "advertencia": (
+                    "Las fechas locales y UTC del historial no se pueden "
+                    "ordenar con seguridad; no se combinaron para evitar "
+                    "alterar el orden cronologico."
+                ),
+            }, ensure_ascii=False, indent=2))
+            return 2
+    print(json.dumps(reporte, ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

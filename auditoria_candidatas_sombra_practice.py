@@ -10,6 +10,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from utils import vela_ohlc_valida
+from trazabilidad_rondas_sombra import persistencia_habilitada
 
 RUTA_EVENTOS = "auditoria_candidatas_sombra_practice.csv"
 # Cache por proceso para evitar releer miles de filas por cada activo.
@@ -121,6 +122,8 @@ def _guardar(ruta, registros):
 
 def registrar_candidata(senal, ctx, ruta=RUTA_EVENTOS):
     """Registrar TODAS las rechazadas una sola vez sin alterar su decisión."""
+    if not persistencia_habilitada():
+        return False
     try:
         ts = int(senal.get("vela_senal_from") or ctx.get("vela_senal_from") or 0)
     except (TypeError, ValueError, OverflowError):
@@ -150,7 +153,7 @@ def registrar_candidata(senal, ctx, ruta=RUTA_EVENTOS):
                 candidato_id=clave,
             )
         except Exception as error:
-            print("SOMBRA PERTENENCIA NO DISPONIBLE:", type(error).__name__, flush=True)
+            print("SOMBRA PERTENENCIA NO DISPONIBLE:", repr(error), flush=True)
 
     if any(x["id"] == clave for x in registros):
         registrar_pertenencia()
@@ -202,6 +205,8 @@ def registrar_candidata(senal, ctx, ruta=RUTA_EVENTOS):
 
 def resolver_candidatas(activo, ctx, ruta=RUTA_EVENTOS):
     """Solo resuelve velas cerradas presentes causalmente en el contexto."""
+    if not persistencia_habilitada():
+        return 0
     registros = _leer(ruta)
     if not registros:
         return 0

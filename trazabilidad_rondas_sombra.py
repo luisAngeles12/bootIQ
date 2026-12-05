@@ -5,6 +5,7 @@ La pertenencia se registra al generar la candidata, NO se infiere del
 minuto, porque puede haber reintentos de la misma vela.
 """
 import json
+import os
 from collections import defaultdict
 from pathlib import Path
 
@@ -13,9 +14,15 @@ EVENTOS = frozenset(("INICIO", "CANDIDATA", "DESCARTADA",
                      "OMITIDA_PREANALISIS", "ANALISIS_VALIDADO"))
 
 
+def persistencia_habilitada():
+    return os.getenv("BOOTIQ_GUARDAR_AUDITORIA_SOMBRA", "0").strip() == "1"
+
+
 def registrar_evento(evento, run_id, intento, vela_ronda, *, candidato_id="", ruta=RUTA):
     if evento not in EVENTOS:
         raise ValueError("EVENTO_SOMBRA_INVALIDO")
+    if not persistencia_habilitada():
+        return False
     if not str(run_id).strip() or int(intento) < 1 or int(vela_ronda) < 1:
         return False
     if evento == "CANDIDATA" and not candidato_id:

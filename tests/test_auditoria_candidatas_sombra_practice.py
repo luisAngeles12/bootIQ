@@ -1,8 +1,10 @@
 """Pruebas de observacion prospectiva sin broker ni datos inventados."""
 import csv
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from auditoria_candidatas_sombra_practice import (
     COLUMNAS, COLUMNAS_BASE, registrar_candidata, resolver_candidatas,
@@ -38,6 +40,11 @@ class AuditoriaCandidatasSombra(unittest.TestCase):
         self.t = tempfile.TemporaryDirectory()
         self.addCleanup(self.t.cleanup)
         self.p = Path(self.t.name) / "sombra.csv"
+        persistencia = patch.dict(
+            os.environ, {"BOOTIQ_GUARDAR_AUDITORIA_SOMBRA": "1"}
+        )
+        persistencia.start()
+        self.addCleanup(persistencia.stop)
 
     def leer(self):
         with self.p.open(encoding="utf-8", newline="") as f:
@@ -51,6 +58,12 @@ class AuditoriaCandidatasSombra(unittest.TestCase):
         filas = self.leer()
         self.assertEqual(len(filas), 1)
         self.assertEqual(filas[0]["resultado_hipotetico"], "")
+
+    def test_persistencia_sombra_desactivada_no_crea_archivo(self):
+        with patch.dict(os.environ, {"BOOTIQ_GUARDAR_AUDITORIA_SOMBRA": "0"}):
+            self.assertFalse(registrar_candidata(senal(), ctx(), self.p))
+            self.assertEqual(resolver_candidatas("USDINR-OTC", ctx(), self.p), 0)
+        self.assertFalse(self.p.exists())
 
     def test_motivo_largo_conserva_causa_final(self):
         s = senal()

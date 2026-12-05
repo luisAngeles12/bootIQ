@@ -8,6 +8,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import tempfile
 from collections import defaultdict
 from pathlib import Path
@@ -45,6 +46,7 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
         generar_aprendizaje_desde_resultados,
         cargar_aprendizaje,
         evaluar_aprendizaje_historico,
+        PRIOR_WINRATE,
     )
     with tempfile.TemporaryDirectory(prefix="bootiq_oos_") as temporal:
         esperado = Path(temporal) / "memoria_esperada.csv"
@@ -59,6 +61,7 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
 
     grupos = defaultdict(lambda: {"n": 0, "wins": 0, "losses": 0})
     fuentes = defaultdict(int)
+    predicciones = []
     con_fuentes = 0
     sin_fuentes = 0
     for row in validacion:
@@ -69,25 +72,36 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
         if not usa_fuentes:
             banda = "SIN_FUENTE"
         else:
+            prob_valida = False
             try:
                 prob = float(respuesta.get("probabilidad_estimada"))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 banda = "PROBABILIDAD_INVALIDA"
             else:
-                if prob < 40:
-                    banda = "MENOR_40"
-                elif prob < 50:
-                    banda = "40_A_49"
-                elif prob < 60:
-                    banda = "50_A_59"
-                elif prob < 70:
-                    banda = "60_A_69"
+                if not math.isfinite(prob) or not 0 <= prob <= 100:
+                    banda = "PROBABILIDAD_INVALIDA"
                 else:
-                    banda = "70_O_MAS"
+                    prob_valida = True
+                    if prob < 40:
+                        banda = "MENOR_40"
+                    elif prob < 50:
+                        banda = "40_A_49"
+                    elif prob < 60:
+                        banda = "50_A_59"
+                    elif prob < 70:
+                        banda = "60_A_69"
+                    else:
+                        banda = "70_O_MAS"
             principal = respuesta.get("fuente_probabilidad_principal") or {}
             if isinstance(principal, dict):
                 nivel = str(principal.get("nivel") or "SIN_NIVEL")
                 fuentes[nivel] += 1
+                if principal and prob_valida:
+                    observado = int(
+                        str(row["resultado_hipotetico"]).strip().upper()
+                        == "WIN"
+                    )
+                    predicciones.append((prob / 100, observado))
         grupo = grupos[banda]
         grupo["n"] += 1
         if str(row["resultado_hipotetico"]).strip().upper() == "WIN":
@@ -101,6 +115,16 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
             **grupo,
             "winrate_observado_pct": round(100 * grupo["wins"] / n, 2),
         }
+    brier_memoria = (
+        sum((probabilidad - observado) ** 2
+            for probabilidad, observado in predicciones) / len(predicciones)
+        if predicciones else None
+    )
+    brier_prior = (
+        sum((PRIOR_WINRATE / 100 - observado) ** 2
+            for _, observado in predicciones) / len(predicciones)
+        if predicciones else None
+    )
     return {
         "modo": "EVALUACION_MEMORIA_OOS_NO_AUTORIZANTE",
         "train_registros": len(train),
@@ -113,9 +137,24 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
         "cobertura_pct": round(100 * con_fuentes / len(validacion), 2),
         "por_banda_probabilidad": bandas,
         "fuente_principal_por_nivel": dict(sorted(fuentes.items())),
+        "calibracion_oos": {
+            "n_con_fuente_principal": len(predicciones),
+            "brier_memoria": round(brier_memoria, 6)
+            if brier_memoria is not None else None,
+            "brier_prior": round(brier_prior, 6)
+            if brier_prior is not None else None,
+            "mejora_brier_vs_prior": round(brier_prior - brier_memoria, 6)
+            if brier_memoria is not None and brier_prior is not None else None,
+            "mejora_calibracion_vs_prior": (
+                brier_memoria < brier_prior
+                if brier_memoria is not None and brier_prior is not None
+                else None
+            ),
+        },
         "limitaciones": [
             "Los resultados hipoteticos no equivalen a ejecucion real.",
             "Cobertura y bandas no prueban rentabilidad ni causalidad.",
+            "Un Brier mejor que el prior tampoco prueba una ventaja operativa.",
             "Se requiere validacion posterior independiente para cambios productivos.",
         ],
         "cambios_operativos_autorizados": False,

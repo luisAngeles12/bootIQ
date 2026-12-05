@@ -72,6 +72,28 @@ class EvidenciaInicioPracticeTests(unittest.TestCase):
         self.assertIn("2026-11-19", texto)
         self.assertIn("cumple OOS: False", texto)
 
+    def test_fechas_sin_zona_se_reportan_sin_fallar_analisis(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            h = Path(tmp) / "historial.csv"
+            h.write_text(
+                "fecha,estado,order_id,modo_cuenta_configurado,"
+                "estado_operacion,resultado,direccion\n"
+                "2026-11-10T12:00:00+00:00,CERRADA,1,PRACTICE,"
+                "OPERADA_DIRECTA,20.75,call\n"
+                "2026-11-11T12:00:00+00:00,CERRADA,2,PRACTICE,"
+                "OPERADA_DIRECTA,-25,put\n"
+                "2026-11-12T12:00:00,CERRADA,3,PRACTICE,"
+                "OPERADA_DIRECTA,20.75,call\n",
+                encoding="utf-8",
+            )
+            resultado = evaluar_fuentes(h, Path(tmp) / "sin_sombra.csv")
+        cierres = resultado["cierres"]
+        self.assertEqual(cierres["estado"], "ANALISIS_NO_OPERABLE")
+        self.assertEqual(cierres["operaciones_validas"], 2)
+        self.assertEqual(cierres["fechas_sin_zona_horaria"], 1)
+        self.assertFalse(cierres["autoriza_operaciones"])
+        self.assertIn("sin_zona_horaria=1", lineas(resultado)[0])
+
     def test_errores_de_datos_no_habilitan_ordenes(self):
         with tempfile.TemporaryDirectory() as tmp:
             h = Path(tmp)/"historial.csv"

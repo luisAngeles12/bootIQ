@@ -10,7 +10,10 @@ import math
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
-from construir_memoria_ejecutadas_train_practice import _limpiar
+from construir_memoria_ejecutadas_train_practice import (
+    _clave_temporal,
+    _limpiar,
+)
 
 FEATURES = ("patron", "tipo_mercado", "calidad_mercado", "regimen_mercado",
             "accion_precio", "pa_tipo", "estado_tendencia", "origen_autoridad",
@@ -73,11 +76,20 @@ def _metrics(rows):
     n = len(rows)
     wins = sum(r["pnl"] > 0 for r in rows)
     pnl = sum(r["pnl"] for r in rows)
+    procedencia = Counter(
+        r.get("procedencia") or "SIN_DATO"
+        for r in rows
+    )
     # Una muestra efectiva por minuto, elegida por orden temporal/ID
     # ANTES de ver el resultado; no escoger al ganador del minuto.
     minutos = {}
-    for item in sorted(rows, key=lambda r: (r["fecha"], r["order_id"])):
-        clave_minuto = item["fecha"].replace(second=0, microsecond=0)
+    for item in sorted(
+        rows,
+        key=lambda r: (_clave_temporal(r["fecha"]), r["order_id"]),
+    ):
+        clave_minuto = _clave_temporal(item["fecha"]).replace(
+            second=0, microsecond=0
+        )
         minutos.setdefault(clave_minuto, item)
     muestra_independiente = list(minutos.values())
     minutos_distintos = len(muestra_independiente)
@@ -108,32 +120,67 @@ def _metrics(rows):
             "winrate_pct": round(100*wins/n, 2) if n else None,
             "wilson_inferior_95_pct": round(100*lower, 2) if lower is not None else None,
             "neto": round(pnl, 2),
-            "expectativa_por_operacion": round(pnl/n, 4) if n else None}
+            "expectativa_por_operacion": round(pnl/n, 4) if n else None,
+            "procedencia": dict(procedencia)}
 
 
-def analizar(rows, minimo_train=20, minimo_oos=20):
+def analizar(
+    rows,
+    minimo_train=20,
+    minimo_oos=20,
+    *,
+    permitir_grupos_sin_zona_separados=False,
+    solo_modo_practice=False,
+):
     if minimo_train < 2 or minimo_oos < 2:
         raise ValueError("MINIMOS_INVALIDOS")
+    rows = list(rows)
+    if solo_modo_practice:
+        rows = [
+            row for row in rows
+            if _norm(row.get("modo_cuenta_configurado")) == "PRACTICE"
+        ]
     # Compartir el mismo contrato de procedencia y deduplicacion que
     # los analizadores de memoria e interacciones. El legado declarado
     # se mantiene diferenciado de la marca PRACTICE del CSV.
-    registros, rejects = _limpiar(rows)
+    registros, rejects = _limpiar(
+        rows,
+        exigir_zona_horaria=not permitir_grupos_sin_zona_separados,
+    )
     valid = [
         {"order_id": oid, "fecha": fecha, "pnl": pnl,
          "features": _features(fila),
          "procedencia": fila["_procedencia_practice_auditoria"]}
         for fecha, oid, pnl, fila in registros
     ]
+    marcas_sin_zona = {
+        "total": sum(
+            r["fecha"].tzinfo is None or r["fecha"].utcoffset() is None
+            for r in valid
+        ),
+    }
     procedencia = dict(Counter(r["procedencia"] for r in valid))
     dates = sorted({r["fecha"].date().isoformat() for r in valid})
     if len(dates) < 2:
         return {"estado": "SIN_DIAS_INDEPENDIENTES", "baseline": _metrics(valid),
                 "procedencia": procedencia,
                 "descartes": dict(rejects), "dias": len(dates), "operaciones_validas": len(valid),
+                "marcas_sin_zona_horaria": marcas_sin_zona,
+                "solo_modo_practice": solo_modo_practice,
+                "grupos_sin_zona_separados_permitidos":
+                    permitir_grupos_sin_zona_separados,
                 "candidato": None, "aviso": "No afirmar mejora sin validacion temporal independiente"}
     cut = dates[max(0, int(len(dates) * 0.7) - 1)]
     train = [r for r in valid if r["fecha"].date().isoformat() <= cut]
     oos = [r for r in valid if r["fecha"].date().isoformat() > cut]
+    marcas_sin_zona["train"] = sum(
+        r["fecha"].tzinfo is None or r["fecha"].utcoffset() is None
+        for r in train
+    )
+    marcas_sin_zona["test_oos"] = sum(
+        r["fecha"].tzinfo is None or r["fecha"].utcoffset() is None
+        for r in oos
+    )
     cohorts = defaultdict(list)
     for r in train:
         for key in FEATURES:
@@ -225,9 +272,15 @@ def analizar(rows, minimo_train=20, minimo_oos=20):
             "procedencia": procedencia,
             "descartes": dict(sorted(rejects.items())), "dias": len(dates),
             "corte_train": cut, "train": _metrics(train), "test_oos": baseline_oos,
+            "marcas_sin_zona_horaria": marcas_sin_zona,
+            "solo_modo_practice": solo_modo_practice,
+            "grupos_sin_zona_separados_permitidos":
+                permitir_grupos_sin_zona_separados,
             "candidatos_train_comparados": len(candidates), "candidato": candidate,
             "nota": "Asociacion no causal; sesgo de seleccion de operaciones ejecutadas. "
                     "No estima operaciones descartadas. OOS no selecciona reglas. "
+                    "Grupos locales/UTC solo se ordenan cuando el margen seguro del validador se cumple; "
+                    "las marcas locales no se presentan como UTC. "
                     "Requiere confirmacion prospectiva."}
 
 
@@ -236,9 +289,19 @@ def main():
     ap.add_argument("historial", nargs="?", default="historial_bot.csv")
     ap.add_argument("--minimo-train", type=int, default=20)
     ap.add_argument("--minimo-oos", type=int, default=20)
+    ap.add_argument("--permitir-grupos-sin-zona-separados", action="store_true")
+    ap.add_argument("--solo-modo-practice", action="store_true")
     args = ap.parse_args()
     with Path(args.historial).open(encoding="utf-8-sig", newline="") as handle:
-        result = analizar(csv.DictReader(handle), args.minimo_train, args.minimo_oos)
+        result = analizar(
+            csv.DictReader(handle),
+            args.minimo_train,
+            args.minimo_oos,
+            permitir_grupos_sin_zona_separados=(
+                args.permitir_grupos_sin_zona_separados
+            ),
+            solo_modo_practice=args.solo_modo_practice,
+        )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

@@ -15,7 +15,14 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from scripts.auditar_historial_fase9 import _cierre_explicito, _fecha_iso, _txt
+if __package__:
+    from scripts.auditar_historial_fase9 import (
+        _cierre_explicito,
+        _fecha_iso,
+        _txt,
+    )
+else:
+    from auditar_historial_fase9 import _cierre_explicito, _fecha_iso, _txt
 
 CAMPOS_BROKER = {"order_id", "modo_cuenta", "estado", "pnl", "fecha_cierre_utc"}
 CAMPOS_BOT = {
