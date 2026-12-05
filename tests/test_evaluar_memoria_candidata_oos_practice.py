@@ -83,6 +83,29 @@ class MemoriaOosTests(unittest.TestCase):
         self.assertIsNone(calibracion["brier_prior"])
         self.assertIsNone(calibracion["mejora_calibracion_vs_prior"])
 
+    def test_aprendizaje_encontrado_sin_principal_no_acredita_cobertura(self):
+        with tempfile.TemporaryDirectory() as d:
+            from motor_aprendizaje_historico import generar_aprendizaje_desde_resultados
+            candidata = Path(d) / "memoria.csv"
+            generar_aprendizaje_desde_resultados(
+                self.train, ruta=str(candidata), incluir_hipoteticos=True
+            )
+            with patch(
+                "motor_aprendizaje_historico.evaluar_aprendizaje_historico",
+                return_value={
+                    "aprendizaje_encontrado": True,
+                    "probabilidad_estimada": 80.0,
+                    "fuente_probabilidad_principal": None,
+                },
+            ):
+                r = evaluar_candidata_oos(self.train, self.valid, candidata)
+        self.assertEqual(r["senales_con_fuente"], 0)
+        self.assertEqual(r["senales_sin_fuente"], 20)
+        self.assertEqual(r["cobertura_pct"], 0.0)
+        self.assertEqual(r["por_banda_probabilidad"]["SIN_FUENTE"]["n"], 20)
+        self.assertEqual(r["calibracion_oos"]["n_con_fuente_principal"], 0)
+        self.assertFalse(r["cambios_operativos_autorizados"])
+
     def test_probabilidad_no_finita_no_contamina_brier(self):
         with tempfile.TemporaryDirectory() as d:
             from motor_aprendizaje_historico import generar_aprendizaje_desde_resultados
