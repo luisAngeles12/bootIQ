@@ -9,7 +9,7 @@ No usa resultados TEST para cambiar la regla ni publica datos privados.
 import argparse
 import json
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -94,6 +94,7 @@ def _validar_bloque(bloque, ids_globales):
             "fecha": _tiempo(op.get("fecha")),
             "oid": oid, "pnl": pnl, "activo": activo,
             "accion_precio": str(op.get("accion_precio") or "").upper().strip(),
+            "origen_autoridad": str(op.get("origen_autoridad") or "").upper().strip() or "SIN_DATO",
         })
     if _metricas(procesadas)["neto"] != round(float(bloque["resultado"]["neto"]), 2):
         raise ValueError("PNL_NO_COINCIDE_CON_REPORTE")
@@ -115,6 +116,27 @@ def comparar_bloques(bloques, minimo_train=4):
         if anterior[-1]["fecha"] >= posterior[0]["fecha"]:
             raise ValueError("BLOQUES_SOLAPADOS_O_DESORDENADOS")
     train, test = grupos[0], [op for bloque in grupos[1:] for op in bloque]
+    origen_train = Counter(op["origen_autoridad"] for op in train)
+    origen_test = Counter(op["origen_autoridad"] for op in test)
+    # Los cierres autorizados por bootstrap sin historial NO validan la
+    # seleccion estadistica normal del Cerebro V3. Además, un cambio de
+    # autoridad entre periodos invalida la comparación causal propuesta.
+    origenes = set(origen_train) | set(origen_test)
+    if len(origenes) > 1:
+        return {
+            "estado": "AUTORIDADES_NO_COMPARABLES",
+            "origenes_train": dict(sorted(origen_train.items())),
+            "origenes_test": dict(sorted(origen_test.items())),
+            "train_baseline": _metricas(train),
+            "test_baseline": _metricas(test),
+            "autoriza_operaciones": False,
+            "cambios_en_selector": False,
+            "demostracion_mejora_rentabilidad": False,
+        }
+    origen_unico = next(iter(origenes))
+    evidencia_cerebro_v3 = (
+        origen_unico not in {"SIN_DATO", "BOOTSTRAP_PRACTICE_SIN_HISTORIAL"}
+    )
     categorias = defaultdict(list)
     for op in train:
         if op["accion_precio"] not in {"", "SIN_DATO", "SIN_DATOS"}:
@@ -170,6 +192,10 @@ def comparar_bloques(bloques, minimo_train=4):
     return {
         "estado": "HIPOTESIS_CONGELADA_EVALUADA_SOLO_LECTURA",
         "criterio_train": "PEOR_PNL_CATEGORIA_ACCION_PRECIO_N_MIN_4",
+        "origenes_train": dict(sorted(origen_train.items())),
+        "origenes_test": dict(sorted(origen_test.items())),
+        "autoridad_comparable": True,
+        "procedencia_aporta_evidencia_del_cerebro_v3": evidencia_cerebro_v3,
         "categoria_congelada": categoria, "muestra_train_categoria": n_train,
         "train_baseline": _metricas(train),
         "train_categoria": _metricas(train_excluidas),
@@ -197,6 +223,7 @@ def comparar_bloques(bloques, minimo_train=4):
             "PnL de operaciones restantes es observacional, no PnL contrafactual del bot.",
             "Al omitir entradas puede cambiar el conjunto futuro de operaciones.",
             "El intervalo Wilson es descriptivo con una observacion por minuto; no corrige correlacion entre dias.",
+            "Las ordenes autorizadas por bootstrap no acreditan el rendimiento del selector normal V3.",
             "No hay prueba de mejora estadistica ni fills nuevos.",
         ],
         "cambios_en_selector": False,
