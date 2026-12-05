@@ -83,6 +83,16 @@ class ComparadorBloquesTests(unittest.TestCase):
         self.assertEqual(r["test_baseline"]["n"], 20)
         self.assertFalse(r["autoriza_operaciones"])
 
+    def test_no_declara_perdedor_al_grupo_con_menor_ganancia(self):
+        train = bloque(10, "", 20.75, 21.25)
+        test = bloque(11, "", -25, -25)
+        r = comparar_bloques([train, test])
+        self.assertEqual(r["estado"], "SIN_CATEGORIA_PERDEDORA_EN_TRAIN")
+        self.assertTrue(r["hipotesis_descartada_por_falta_de_perdida"])
+        self.assertNotIn("categoria_congelada", r)
+        self.assertFalse(r["autoriza_operaciones"])
+        self.assertFalse(r["cambios_en_selector"])
+
     def test_no_confunde_reporte_resumido_con_cierres(self):
         train = bloque(10, "", -25, 20.75)
         test = bloque(11, "", -25, 20.75)
