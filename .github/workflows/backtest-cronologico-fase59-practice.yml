@@ -6,6 +6,8 @@ on:
       - 'comparar_backtests_cronologicos_practice.py'
       - 'comparar_velas_proveedores_practice.py'
       - 'descargar_otcharts_exploratorio.py'
+      - 'capturar_lote_otcharts_exploratorio.py'
+      - 'tests/test_capturar_lote_otcharts_exploratorio.py'
       - 'tests/test_descargar_otcharts_exploratorio.py'
       - 'tests/test_comparar_velas_proveedores_practice.py'
       - 'auditar_datasets_fase59_practice.py'
@@ -36,3 +38,6 @@ jobs:
 
       - name: Captura externa simulada sin red
         run: python -m unittest discover -s tests -p 'test_descargar_otcharts_exploratorio.py' -v
+
+      - name: Captura lote externa simulada
+        run: python -m unittest discover -s tests -p 'test_capturar_lote_otcharts_exploratorio.py' -v
