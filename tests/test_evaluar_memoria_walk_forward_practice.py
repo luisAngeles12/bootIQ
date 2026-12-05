@@ -195,5 +195,39 @@ class WalkForwardV3Test(unittest.TestCase):
         self.assertEqual(result["descartes"]["NO_CERRADA"],1)
 
 
+
+    @unittest.skipUnless(hasattr(__import__("time"), "tzset"), "tzset no disponible")
+    def test_timestamp_train_reproducible_entre_zonas_del_host(self):
+        import os
+        import time
+
+        registros = rows()[:30]
+        zona_anterior = os.environ.get("TZ")
+        capturas = []
+        original = wf.mah.generar_aprendizaje_desde_resultados
+
+        def capturar(resultados, **kwargs):
+            datos = list(resultados)
+            capturas.append([x["fecha"] for x in datos])
+            return original(datos, **kwargs)
+
+        try:
+            for zona in ("UTC0", "AST4"):
+                os.environ["TZ"] = zona
+                time.tzset()
+                with patch.object(wf.mah, "generar_aprendizaje_desde_resultados",
+                                  side_effect=capturar):
+                    wf.evaluar_walk_forward(registros)
+        finally:
+            if zona_anterior is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = zona_anterior
+            time.tzset()
+        self.assertEqual(len(capturas), 2)
+        self.assertEqual(len(capturas[0]), 20)
+        self.assertEqual(capturas[0], capturas[1])
+
+
 if __name__ == "__main__":
     unittest.main()
