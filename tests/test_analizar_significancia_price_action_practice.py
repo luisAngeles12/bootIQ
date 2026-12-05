@@ -27,7 +27,7 @@ class ContrastesPriceActionTests(unittest.TestCase):
         self.assertFalse(r["autoriza_operaciones"])
         self.assertTrue(r["resultado_exploratorio_no_confirma_ventaja"])
 
-    def test_con_cinco_categorias_four_losses_no_supera_holm(self):
+    def test_con_cinco_categorias_el_ajuste_holm_incluye_todas(self):
         b = bloque(10, "", -25, 20.75)
         # 4 pérdidas concentradas y 4 grupos ganadores de 4.
         for j in range(4, 20):
