@@ -147,13 +147,13 @@ class WalkForwardV3Test(unittest.TestCase):
         registros = rows()
         evaluaciones = iter(
             [
-                {"fuente_probabilidad_principal": {"clave": "X"},
+                {"fuente_probabilidad_principal": {"nivel": "FAMILIA", "clave": "X"},
                  "probabilidad_estimada": 54.0, "muestra_historica": 5},
-                {"fuente_probabilidad_principal": {"clave": "X"},
+                {"fuente_probabilidad_principal": {"nivel": "FAMILIA", "clave": "X"},
                  "probabilidad_estimada": 56.0, "muestra_historica": 5},
-                {"fuente_probabilidad_principal": {"clave": "X"},
+                {"fuente_probabilidad_principal": {"nivel": "FAMILIA", "clave": "X"},
                  "probabilidad_estimada": 54.0, "muestra_historica": 20},
-                {"fuente_probabilidad_principal": {"clave": "X"},
+                {"fuente_probabilidad_principal": {"nivel": "FAMILIA", "clave": "X"},
                  "probabilidad_estimada": 56.0, "muestra_historica": 20},
             ] * 20
         )
@@ -177,7 +177,7 @@ class WalkForwardV3Test(unittest.TestCase):
             set(x["dia_test"] for x in r["fuentes_por_dia_oos"]),
             set(x["dia_test"] for x in r["cortes"])
         )
-        self.assertEqual(r["fuentes_principales_oos"][0]["nivel"], "SIN_NIVEL")
+        self.assertEqual(r["fuentes_principales_oos"][0]["nivel"], "FAMILIA")
         self.assertEqual(r["fuentes_principales_oos"][0]["n"], 80)
         self.assertEqual(
             r["fuentes_principales_oos"][0]["wins"] +
@@ -228,6 +228,21 @@ class WalkForwardV3Test(unittest.TestCase):
         self.assertEqual(len(capturas[0]), 20)
         self.assertEqual(capturas[0], capturas[1])
 
+
+    def test_fuente_incompleta_no_cuenta_como_prediccion(self):
+        for fuente in (True, "X", {"clave": "X"}, {"nivel": "FAMILIA"}):
+            with self.subTest(fuente=fuente), patch.object(
+                wf.mah, "evaluar_aprendizaje_historico", return_value={
+                    "fuente_probabilidad_principal": fuente,
+                    "probabilidad_estimada": 90.0,
+                    "muestra_historica": 100,
+                }
+            ):
+                r = wf.evaluar_walk_forward(rows()[:30])
+                self.assertEqual(r["seleccion_probabilidad_v3_diagnostica"]["n"], 0)
+                self.assertIsNone(r["brier_v3"])
+                self.assertEqual(r["diagnostico_rechazos_v3"]["motivos_exclusivos"],
+                                 {"FUENTE_PRINCIPAL_INVALIDA": 10})
 
 if __name__ == "__main__":
     unittest.main()
