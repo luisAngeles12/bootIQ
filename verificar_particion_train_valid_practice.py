@@ -166,19 +166,20 @@ def main():
     parser.add_argument("validacion")
     parser.add_argument("--oos", help="CSV OOS reservado, nunca usado para entrenar")
     args = parser.parse_args()
-    with Path(args.train).open(encoding="utf-8-sig", newline="") as tf, (
-        Path(args.validacion).open(encoding="utf-8-sig", newline="")
-    ) as vf:
-        resultado = verificar_particion(csv.DictReader(tf), csv.DictReader(vf))
+    with (
+        Path(args.train).open(encoding="utf-8-sig", newline="") as tf,
+        Path(args.validacion).open(encoding="utf-8-sig", newline="") as vf,
+    ):
+        train = list(csv.DictReader(tf))
+        validacion = list(csv.DictReader(vf))
     if args.oos:
-        with Path(args.train).open(encoding="utf-8-sig", newline="") as tf, \\
-             Path(args.validacion).open(encoding="utf-8-sig", newline="") as vf, \\
-             Path(args.oos).open(encoding="utf-8-sig", newline="") as of:
+        with Path(args.oos).open(encoding="utf-8-sig", newline="") as of:
             resultado = verificar_tres_particiones(
-                csv.DictReader(tf), csv.DictReader(vf), csv.DictReader(of)
+                train, validacion, csv.DictReader(of)
             )
+    else:
+        resultado = verificar_particion(train, validacion)
     print(json.dumps(resultado, indent=2, ensure_ascii=False))
-
 
 if __name__ == "__main__":
     main()
