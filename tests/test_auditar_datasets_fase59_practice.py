@@ -138,5 +138,27 @@ class InventarioDatasetTest(unittest.TestCase):
         self.assertIn("FILA_INCOMPLETA", r["archivos"][0]["error"])
 
 
+    def test_solapamiento_parcial_y_conflictos_por_activo(self):
+        with tempfile.TemporaryDirectory() as d:
+            for nombre, activo, inicio, cambiar in (
+                ("a.csv", "EURUSD-OTC", 0, False),
+                ("b.csv", "EURUSD-OTC", 100, True),
+                ("c.csv", "GBPUSD-OTC", 100, False),
+                ("d.csv", "", 100, False),
+            ):
+                with (Path(d) / nombre).open("w", newline="", encoding="utf-8") as f:
+                    w = csv.DictWriter(f, fieldnames=["activo", "from", "open", "close", "max", "min"])
+                    w.writeheader()
+                    for i in range(200):
+                        w.writerow(dict(activo=activo, **{"from": 1760000000 + (inicio+i)*60,
+                            "open": 1, "close": 2.5 if cambiar and i == 0 else 2,
+                            "max": 3, "min": 0}))
+            r = inventariar(d)
+        self.assertEqual(r["solapamientos_velas"], [{
+            "archivo": "a.csv", "otro_archivo": "b.csv", "activo": "EURUSD-OTC",
+            "velas_compartidas": 100, "velas_identicas": 99, "velas_en_conflicto": 1,
+        }])
+        self.assertEqual(r["archivos_sin_identidad_verificable"], ["d.csv"])
+
 if __name__ == "__main__":
     unittest.main()
