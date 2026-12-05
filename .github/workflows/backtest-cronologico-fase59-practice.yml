@@ -11,6 +11,8 @@ on:
       - 'tests/test_descargar_otcharts_exploratorio.py'
       - 'tests/test_comparar_velas_proveedores_practice.py'
       - 'auditar_datasets_fase59_practice.py'
+      - 'preparar_particiones_velas_practice.py'
+      - 'tests/test_preparar_particiones_velas_practice.py'
       - 'tests/test_auditar_datasets_fase59_practice.py'
       - 'tests/test_comparar_backtests_cronologicos_practice.py'
       - '.github/workflows/backtest-cronologico-fase59-practice.yml'
@@ -41,3 +43,6 @@ jobs:
 
       - name: Captura lote externa simulada
         run: python -m unittest discover -s tests -p 'test_capturar_lote_otcharts_exploratorio.py' -v
+
+      - name: Particiones cronologicas M1 sinteticas
+        run: python -m unittest discover -s tests -p 'test_preparar_particiones_velas_practice.py' -v
