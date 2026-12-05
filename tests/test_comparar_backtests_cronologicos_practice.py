@@ -241,5 +241,29 @@ class ComparadorBacktestTest(unittest.TestCase):
             comparar(a, b)
 
 
+    def test_empates_no_inflan_objetivo_de_12_victorias(self):
+        a = registros(20)
+        for i, fila in enumerate(a):
+            fila["resultado"] = "WIN" if i < 9 else "LOSS" if i < 15 else "EMPATE"
+        r = comparar(a, copy.deepcopy(a), 20.75, 25)
+        self.assertEqual(r["antes"]["winrate_pct"], 60)
+        self.assertEqual(r["antes"]["winrate_sobre_total_pct"], 45)
+        self.assertGreater(r["antes"]["neto_teorico"], 0)
+        self.assertEqual(r["ventanas_20_antes"]["bajo_objetivo"], 1)
+        self.assertFalse(r["ventanas_20_antes"]["todas_cumplen"])
+
+    def test_objetivo_economico_no_se_certifica_sin_payout(self):
+        a = registros(20)
+        for i, fila in enumerate(a):
+            fila["resultado"] = "WIN" if i < 12 else "LOSS"
+        r = comparar(a, copy.deepcopy(a))
+        self.assertTrue(r["ventanas_20_antes"]["todas_cumplen_aciertos"])
+        self.assertFalse(r["ventanas_20_antes"]["objetivo_economico_evaluable"])
+        self.assertFalse(r["ventanas_20_antes"]["todas_cumplen"])
+        r = comparar(a, copy.deepcopy(a), 20.75, 25)
+        self.assertTrue(r["ventanas_20_antes"]["todas_cumplen"])
+        r = comparar(a, copy.deepcopy(a), 10, 25)
+        self.assertFalse(r["ventanas_20_antes"]["todas_cumplen"])
+
 if __name__ == "__main__":
     unittest.main()
