@@ -13,10 +13,11 @@ MIN_VELAS_CARGA = 200
 SEGUNDOS_VELA = 60  # config.py: CANDLE_TIME; no importar credenciales locales
 
 
-def inspeccionar_archivo(ruta):
+def inspeccionar_archivo(ruta, *, indice=None):
     huella = hashlib.sha256()
     huella_velas = hashlib.sha256()
     tiempos = []
+    contenido = {}
     error = None
     identidad = None
     velas_completas = False
@@ -67,6 +68,7 @@ def inspeccionar_archivo(ruta):
                     valores = (*valores, str(volumen.normalize()))
                 except InvalidOperation as exc:
                     raise ValueError("PRECIO_O_VOLUMEN_DECIMAL_INVALIDO") from exc
+                contenido[int(timestamp)] = valores
                 huella_velas.update(repr((int(timestamp), identidad, valores)).encode("utf-8"))
                 huella_velas.update(b"\\n")
         if any(b <= a for a, b in zip(tiempos, tiempos[1:])):
@@ -74,6 +76,8 @@ def inspeccionar_archivo(ruta):
     except (ValueError, KeyError, UnicodeError, OSError, csv.Error) as exc:
         error = type(exc).__name__ + ":" + str(exc)
     gaps = sum(b - a != SEGUNDOS_VELA for a, b in zip(tiempos, tiempos[1:]))
+    if indice is not None and error is None and identidad and identidad[0] and tiempos:
+        indice[ruta.name] = (identidad[0], contenido)
     return {
         "archivo": ruta.name,
         "velas": len(tiempos),
@@ -97,11 +101,13 @@ def inventariar(carpeta):
     if not ruta.is_dir():
         return {"estado": "SIN_DATOS_ACTUALES", "carpeta": str(ruta),
                 "total_csv": 0, "archivos": [], "duplicados_identicos": [],
-                "duplicados_velas": [],
+                "duplicados_velas": [], "solapamientos_velas": [],
+                "archivos_sin_identidad_verificable": [],
                 "cargables_minimo": 0, "superan_minimo_200": 0,
                 "con_continuidad_completa": 0}
     # El backtest oficial lee solo .csv en el primer nivel, no recursivamente.
-    archivos = [inspeccionar_archivo(p) for p in sorted(ruta.iterdir())
+    indice = {}
+    archivos = [inspeccionar_archivo(p, indice=indice) for p in sorted(ruta.iterdir())
                 if p.is_file() and p.name.endswith(".csv")]
     por_hash = {}
     por_velas = {}
@@ -120,6 +126,24 @@ def inventariar(carpeta):
                                          "identico_a": por_velas[huella_canonica]})
             else:
                 por_velas[huella_canonica] = f["archivo"]
+    solapamientos = []
+    nombres = sorted(indice)
+    for i, nombre in enumerate(nombres):
+        activo, velas = indice[nombre]
+        for otro in nombres[i + 1:]:
+            activo_otro, velas_otro = indice[otro]
+            if activo != activo_otro:
+                continue
+            comunes = velas.keys() & velas_otro.keys()
+            if not comunes:
+                continue
+            conflictos = sum(velas[k] != velas_otro[k] for k in comunes)
+            solapamientos.append({
+                "archivo": nombre, "otro_archivo": otro, "activo": activo,
+                "velas_compartidas": len(comunes),
+                "velas_identicas": len(comunes) - conflictos,
+                "velas_en_conflicto": conflictos,
+            })
     return {
         "estado": "INVENTARIO_NO_VALIDACION_RENTABILIDAD",
         "carpeta": str(ruta),
@@ -129,11 +153,13 @@ def inventariar(carpeta):
         "con_continuidad_completa": sum(f["continuidad_completa"] for f in archivos),
         "duplicados_identicos": duplicados,
         "duplicados_velas": duplicados_velas,
+        "solapamientos_velas": solapamientos,
+        "archivos_sin_identidad_verificable": [f["archivo"] for f in archivos if f["sha256_velas"] and f["archivo"] not in indice],
         "archivos": archivos,
         "advertencia": "superan_minimo_200 solo cuenta filas examinadas, no garantiza "
                        "compatibilidad con el cargador oficial ni validez causal. "
                        "cargables_minimo incorpora controles extra del auditor. "
-                       "duplicados_velas detecta series identicas, no solapamientos parciales. "
+                       "solapamientos_velas compara activo y timestamp exactos, sin inferir activos ausentes. "
                        "No hay operaciones, fill ni PnL verificado.",
     }
 
