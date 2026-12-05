@@ -103,15 +103,80 @@ def verificar_particion(train, validacion):
     }
 
 
+
+def verificar_tres_particiones(train, validacion, oos):
+    """Verifica tres cohortes sin entrenar, ejecutar ni modificar archivos.
+
+    Rechaza eventos repetidos dentro de una cohorte o compartidos entre
+    TRAIN, VALIDACION y OOS. Exige TRAIN < VALIDACION < OOS usando la
+    marca temporal de cada senal; el OOS permanece exclusivamente reservado.
+    """
+    vistos = set()
+    train_ok, train_desc = _filtrar(list(train), "TRAIN", vistos)
+    valid_ok, valid_desc = _filtrar(list(validacion), "VALIDACION", vistos)
+    oos_ok, oos_desc = _filtrar(list(oos), "OOS", vistos)
+    t_max = max((x["fecha"] for x in train_ok), default=None)
+    v_min = min((x["fecha"] for x in valid_ok), default=None)
+    v_max = max((x["fecha"] for x in valid_ok), default=None)
+    o_min = min((x["fecha"] for x in oos_ok), default=None)
+    orden = (
+        t_max is not None and v_min is not None
+        and v_max is not None and o_min is not None
+        and t_max < v_min and v_max < o_min
+    )
+    descartes = {"train": train_desc, "validacion": valid_desc, "oos": oos_desc}
+    integridad = (
+        bool(train_ok) and bool(valid_ok) and bool(oos_ok)
+        and not any(c for grupo in descartes.values() for c in grupo.values())
+    )
+    return {
+        "modo": "PRECHECK_TRAIN_VALIDACION_OOS_SOLO_LECTURA",
+        "train_validos": len(train_ok),
+        "validacion_validos": len(valid_ok),
+        "oos_validos": len(oos_ok),
+        "max_fecha_train_utc": (
+            datetime.fromtimestamp(t_max, tz=timezone.utc).isoformat()
+            if t_max is not None else None
+        ),
+        "min_fecha_validacion_utc": (
+            datetime.fromtimestamp(v_min, tz=timezone.utc).isoformat()
+            if v_min is not None else None
+        ),
+        "max_fecha_validacion_utc": (
+            datetime.fromtimestamp(v_max, tz=timezone.utc).isoformat()
+            if v_max is not None else None
+        ),
+        "min_fecha_oos_utc": (
+            datetime.fromtimestamp(o_min, tz=timezone.utc).isoformat()
+            if o_min is not None else None
+        ),
+        "separacion_cronologica_estricta": orden,
+        "descartes": descartes,
+        "apta_para_experimento_cronologico": bool(orden and integridad),
+        "oos_reservado_sin_entrenamiento": True,
+        "permiso_generar_memoria_productiva": False,
+        "entrenamiento_ejecutado": False,
+        "operaciones_autorizadas": False,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("train")
     parser.add_argument("validacion")
+    parser.add_argument("--oos", help="CSV OOS reservado, nunca usado para entrenar")
     args = parser.parse_args()
     with Path(args.train).open(encoding="utf-8-sig", newline="") as tf, (
         Path(args.validacion).open(encoding="utf-8-sig", newline="")
     ) as vf:
         resultado = verificar_particion(csv.DictReader(tf), csv.DictReader(vf))
+    if args.oos:
+        with Path(args.train).open(encoding="utf-8-sig", newline="") as tf, \\
+             Path(args.validacion).open(encoding="utf-8-sig", newline="") as vf, \\
+             Path(args.oos).open(encoding="utf-8-sig", newline="") as of:
+            resultado = verificar_tres_particiones(
+                csv.DictReader(tf), csv.DictReader(vf), csv.DictReader(of)
+            )
     print(json.dumps(resultado, indent=2, ensure_ascii=False))
 
 
