@@ -17,6 +17,8 @@ URL = "https://otcharts.com/v1/candles"
 
 def normalizar(payload, activo, corte):
     filas = []
+    if not isinstance(payload, dict) or not isinstance(payload.get("candles"), list):
+        raise ValueError("RESPUESTA_CANDLES_INVALIDA")
     for bar in payload["candles"]:
         t = bar["time"]
         if type(t) is not int or t <= 0 or t % 60:
@@ -43,16 +45,23 @@ def descargar(activo, limite, clave, abrir=urlopen):
                            "User-Agent": "BootIQ-research/1.0"})
     try:
         with abrir(req, timeout=30) as respuesta:
-            payload = json.loads(respuesta.read(4_000_001))
+            cuerpo = respuesta.read(4_000_001)
+            if len(cuerpo) > 4_000_000:
+                raise ValueError("RESPUESTA_DEMASIADO_GRANDE")
+            payload = json.loads(cuerpo, parse_float=str)
     except HTTPError as exc:
         raise RuntimeError("OTCHARTS_HTTP_" + str(exc.code)) from None
     except URLError:
         raise RuntimeError("OTCHARTS_CONEXION_FALLIDA") from None
-    return normalizar(payload, activo, corte)
+    filas = normalizar(payload, activo, corte)
+    if len(filas) > limite:
+        raise ValueError("RESPUESTA_SUPERA_LIMITE")
+    return filas
 
 
 def guardar(filas, carpeta):
     indexar(filas)
+    filas = sorted(filas, key=lambda x: int(x["from"]))
     carpeta = Path(carpeta).resolve()
     carpeta.mkdir(parents=True, exist_ok=True)
     activo = filas[0]["activo"]
