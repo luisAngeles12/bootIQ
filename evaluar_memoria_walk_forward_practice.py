@@ -12,7 +12,9 @@ from collections import Counter
 from pathlib import Path
 
 import motor_aprendizaje_historico as mah
-from construir_memoria_ejecutadas_train_practice import _limpiar, _resumen, LEGADO_FECHAS_DECLARADAS
+from construir_memoria_ejecutadas_train_practice import (
+    _limpiar, _resumen, _timestamp_orden_temporal, LEGADO_FECHAS_DECLARADAS,
+)
 from motor_decision import UMBRAL_PROBABILIDAD_OPERAR, MIN_MUESTRA_PROBABILIDAD
 
 
@@ -40,7 +42,7 @@ def evaluar_walk_forward(filas, minimo_train=20, minimo_test_total=20):
         for fecha, _oid, pnl, fila in train:
             registro = dict(fila)
             registro["resultado"] = "WIN" if pnl > 0 else "LOSS"
-            registro["fecha"] = str(fecha.timestamp())
+            registro["fecha"] = str(_timestamp_orden_temporal(fecha))
             registro["es_hipotetico"] = False
             datos.append(registro)
         with tempfile.TemporaryDirectory(prefix="bootiq_wf_") as temp:
