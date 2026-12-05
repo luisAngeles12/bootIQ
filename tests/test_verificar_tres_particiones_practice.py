@@ -1,6 +1,6 @@
 """Regresion: OOS no comparte eventos ni fechas con TRAIN/VALIDACION."""
 import unittest
-from verificar_particion_train_valid_practice import verificar_tres_particiones
+from verificar_particion_train_valid_practice import (verificar_tres_particiones, verificar_particion)
 
 
 def evento(ts, activo="USDINR-OTC", direccion="CALL"):
@@ -32,6 +32,28 @@ class TresParticionesTests(unittest.TestCase):
         r = verificar_tres_particiones(self.train, self.validacion, oos)
         self.assertFalse(r["apta_para_experimento_cronologico"])
         self.assertEqual(r["descartes"]["oos"]["EVENTO_COMPARTIDO_TRAIN_VALID"], 1)
+
+    def test_misma_vela_m1_con_distintos_segundos_y_direcciones_se_rechaza(self):
+        train = list(self.train)
+        validacion = list(self.validacion)
+        train[-1] = evento(1700100010, direccion="CALL")
+        validacion[0] = evento(1700100020, direccion="PUT")
+        r = verificar_tres_particiones(train, validacion, self.oos)
+        self.assertTrue(r["separacion_cronologica_estricta"])
+        self.assertEqual(r["velas_m1_compartidas"], 1)
+        self.assertFalse(r["apta_para_experimento_cronologico"])
+        dos = verificar_particion(train, validacion)
+        self.assertEqual(dos["velas_m1_compartidas"], 1)
+        self.assertFalse(dos["apta_para_experimento_cronologico"])
+
+    def test_misma_vela_en_otro_activo_no_es_solapamiento(self):
+        train = list(self.train)
+        validacion = list(self.validacion)
+        train[-1] = evento(1700100010, activo="EURUSD")
+        validacion[0] = evento(1700100020, activo="USDINR-OTC")
+        r = verificar_tres_particiones(train, validacion, self.oos)
+        self.assertTrue(r["apta_para_experimento_cronologico"])
+        self.assertEqual(r["velas_m1_compartidas"], 0)
 
     def test_desorden_cronologico_rechazado(self):
         r = verificar_tres_particiones(self.validacion, self.train, self.oos)
