@@ -66,6 +66,23 @@ class ComparadorBloquesTests(unittest.TestCase):
         self.assertEqual(r["test_baseline"]["minutos_independientes"], 19)
         self.assertEqual(r["test_baseline"]["simultaneas_mismo_minuto"], 1)
 
+    def test_acepta_informes_del_generador_oficial_sin_transformarlos(self):
+        from control_bloques_20_practice import preparar_informe
+        informes = []
+        for dia in (10, 11):
+            operaciones = bloque(dia, "", -25, 20.75)["operaciones"]
+            generado = preparar_informe(
+                operaciones, [op["order_id"] for op in operaciones],
+                f"202611{dia:02d}T120000000000Z"
+            )
+            self.assertEqual(generado["estado"], "BLOQUE_20_CERRADO")
+            self.assertEqual(len(generado["operaciones"]), 20)
+            informes.append(generado)
+        r = comparar_bloques(informes)
+        self.assertEqual(r["estado"], "HIPOTESIS_CONGELADA_EVALUADA_SOLO_LECTURA")
+        self.assertEqual(r["test_baseline"]["n"], 20)
+        self.assertFalse(r["autoriza_operaciones"])
+
     def test_no_confunde_reporte_resumido_con_cierres(self):
         train = bloque(10, "", -25, 20.75)
         test = bloque(11, "", -25, 20.75)
