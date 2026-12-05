@@ -42,3 +42,8 @@ jobs:
         run: |
           python -m py_compile analizar_interacciones_sombra_practice.py tests/test_analizar_interacciones_sombra_practice.py
           python -m unittest discover -s tests -p 'test_analizar_interacciones_sombra_practice.py' -v
+      - name: Frozen pattern and Fisher-Holm regressions (offline)
+        run: |
+          python -m py_compile comparar_patron_bloques_practice.py analizar_significancia_price_action_practice.py
+          python -m unittest discover -s tests -p 'test_comparar_patron_bloques_practice.py' -v
+          python -m unittest discover -s tests -p 'test_analizar_significancia_price_action_practice.py' -v
