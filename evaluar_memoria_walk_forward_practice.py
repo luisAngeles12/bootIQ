@@ -62,6 +62,11 @@ def evaluar_walk_forward(filas, minimo_train=20, minimo_test_total=20):
             if not principal:
                 rechazos["SIN_FUENTE_PRINCIPAL"] += 1
                 continue
+            if (not isinstance(principal, dict)
+                    or not str(principal.get("nivel") or "").strip()
+                    or not str(principal.get("clave") or "").strip()):
+                rechazos["FUENTE_PRINCIPAL_INVALIDA"] += 1
+                continue
             if isinstance(prob, bool) or not isinstance(prob, (int, float)) or not math.isfinite(prob) or not (0 <= prob <= 100):
                 rechazos["PROBABILIDAD_INVALIDA"] += 1
                 continue
@@ -71,10 +76,7 @@ def evaluar_walk_forward(filas, minimo_train=20, minimo_test_total=20):
             predicciones.append((prob/100, observado))
             # Diagnostico estrictamente OOS: agrupar por nivel principal,
             # sin elegir ni promover fuentes en funcion del TEST.
-            if isinstance(principal, dict):
-                nivel = str(principal.get("nivel") or "SIN_NIVEL").strip()
-            else:
-                nivel = "FUENTE_NO_DICT"
+            nivel = str(principal["nivel"]).strip()
             fuente_stats = fuentes_principales.setdefault(
                 nivel, {"n": 0, "wins": 0, "neto": 0.0,
                         "probabilidades": [], "muestras": []}
