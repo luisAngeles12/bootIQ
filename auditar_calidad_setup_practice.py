@@ -73,14 +73,27 @@ def _estado_ruta_directa(fila):
 
 
 def _analizar_combinaciones(registros, corte_train, minimo_muestra):
+    """Comparar interacciones con su complemento, sin elegir por TEST.
+
+    Cada combinacion se predefine antes de ver el resultado y se exige
+    muestra TRAIN suficiente. TEST se limita a contrastar la hipotesis;
+    su PnL es OBSERVADO en cierres seleccionados historicamente, no
+    el beneficio atribuible a un filtro contrafactual.
+    """
     train = defaultdict(list)
     test = defaultdict(list)
+    train_todos = []
+    test_todos = []
     for registro in registros:
         fecha, _, _, fila = registro
-        periodo = train if fecha.date().isoformat() <= corte_train else test
+        es_train = fecha.date().isoformat() <= corte_train
+        periodo = train if es_train else test
+        (train_todos if es_train else test_todos).append(registro)
         for campos in COMBINACIONES_SENALES:
             valores = tuple(_valor_combinacion(fila, campo) for campo in campos)
-            if all(valores):
+            # Vacios y marcadores de ausencia NO representan una similitud.
+            if all(v and v.upper() not in {"SIN_DATOS", "SIN_DATO", "N/A", "NONE"}
+                   for v in valores):
                 periodo[(campos, valores)].append(registro)
 
     hipotesis = []
@@ -88,18 +101,59 @@ def _analizar_combinaciones(registros, corte_train, minimo_muestra):
         if len(train_registros) < minimo_muestra:
             continue
         campos, valores = clave
+        test_registros = test.get(clave, [])
+        train_ids = {id(r) for r in train_registros}
+        test_ids = {id(r) for r in test_registros}
+        train_resto = [r for r in train_todos if id(r) not in train_ids]
+        test_resto = [r for r in test_todos if id(r) not in test_ids]
+        mt = _metricas(train_registros)
+        mv = _metricas(test_registros)
+        rt = _metricas(train_resto)
+        rv = _metricas(test_resto)
+        delta_train = (
+            round(mt["winrate_pct"] - rt["winrate_pct"], 2)
+            if mt["winrate_pct"] is not None and rt["winrate_pct"] is not None
+            else None
+        )
+        delta_test = (
+            round(mv["winrate_pct"] - rv["winrate_pct"], 2)
+            if mv["winrate_pct"] is not None and rv["winrate_pct"] is not None
+            else None
+        )
+        # El resultado TEST no controla la seleccion de hipotesis.
+        # El campo es informativo, no habilita cambiar el selector LIVE.
         hipotesis.append({
             "campos": list(campos),
             "valores": list(valores),
-            "train": _metricas(train_registros),
-            "test": _metricas(test.get(clave, [])),
+            "train": mt,
+            "train_complemento": rt,
+            "diferencia_wr_train_vs_complemento_pp": delta_train,
+            "test": mv,
+            "test_complemento": rv,
+            "diferencia_wr_test_vs_complemento_pp": delta_test,
+            "muestra_test_suficiente": mv["n"] >= minimo_muestra,
+            "replica_signo_en_test": (
+                delta_train is not None and delta_train > 0
+                and delta_test is not None and delta_test > 0
+                and mv["n"] >= minimo_muestra
+            ),
+            "sesgo_seleccion_ejecutadas": True,
+            "permite_cambio_selector": False,
         })
 
     hipotesis.sort(key=lambda item: (item["campos"], item["valores"]))
     return {
         "minimo_muestra_train": minimo_muestra,
         "seleccion": "COMBINACIONES_PREDEFINIDAS_PRESENTES_EN_TRAIN",
+        "baseline_train": _metricas(train_todos),
+        "baseline_test": _metricas(test_todos),
         "combinaciones": hipotesis,
+        "advertencia": (
+            "Complementos descriptivos de cierres ejecutados: no son "
+            "operaciones contrafactuales ni miden el efecto causal de "
+            "filtrar. El mismo minuto puede afectar ambas cohortes; "
+            "la replicacion exige posteriores datos prospectivos."
+        ),
         "autoriza_operaciones": False,
     }
 
