@@ -1,0 +1,53 @@
+name: BootIQ - captura externa exploratoria sin broker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bootiq-captura-externa
+  cancel-in-progress: false
+jobs:
+  captura:
+    if: github.ref == 'refs/heads/bootiq-v3-auditoria'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validar captura aislada antes de acceder al proveedor
+        run: |
+          python -m unittest discover -s tests -p 'test_comparar_velas_proveedores_practice.py' -v
+          python -m unittest discover -s tests -p 'test_descargar_otcharts_exploratorio.py' -v
+          python -m unittest discover -s tests -p 'test_capturar_lote_otcharts_exploratorio.py' -v
+      - name: Captura externa de solo lectura
+        env:
+          OTCHARTS_API_KEY: ${{ secrets.OTCHARTS_API_KEY }}
+        run: |
+          python capturar_lote_otcharts_exploratorio.py --limite 1000
+      - name: Guardar exclusivamente datos externos e informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootiq-historicos-externos-exploratorios
+          path: datos_externos_exploratorios/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Verificar integridad del lote sin certificar rentabilidad
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          informes = list(Path("datos_externos_exploratorios").glob("*/informe_lote.json"))
+          if len(informes) != 1:
+              raise SystemExit("INFORME_AUSENTE_O_AMBIGUO")
+          r = json.loads(informes[0].read_text(encoding="utf-8"))
+          if not r["lote_completo"]:
+              raise SystemExit("LOTE_INCOMPLETO")
+          if not all(x["cumple_minimos_estructurales"] for x in r["resultados"]):
+              raise SystemExit("MUESTRA_ESTRUCTURAL_INSUFICIENTE")
+          print("LOTE_EXPLORATORIO_ESTRUCTURALMENTE_APTO_NO_CERTIFICA_RENTABILIDAD")
+          PY
