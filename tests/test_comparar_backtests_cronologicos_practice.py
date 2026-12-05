@@ -53,8 +53,14 @@ class ComparadorBacktestTest(unittest.TestCase):
         ]
         self.assertTrue(registros, "backtest oficial debe conservar snapshot causal")
         representacion = ast.unparse(registros[0])
-        self.assertIn("velas[idx]['from']", representacion)
-        self.assertIn("velas[idx_entrada]['from']", representacion)
+        self.assertIn(
+            "_timestamp_disponible_cierre(velas, idx)",
+            representacion,
+        )
+        self.assertIn(
+            "_timestamp_disponible_cierre(velas, idx_entrada)",
+            representacion,
+        )
         self.assertIn("info_resultado['resultado']", representacion)
         self.assertIn("info_hipotetico['resultado']", representacion)
 

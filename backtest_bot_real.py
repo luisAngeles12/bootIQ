@@ -975,6 +975,11 @@ def analizar_activo_con_ventana(activo, ventana, activos_bloqueables_ronda=None)
 
     return senal
 
+def _timestamp_disponible_cierre(velas, indice):
+    """Return when the candle's close-based values become available."""
+    return velas[indice]["from"] + CANDLE_TIME
+
+
 def resultado_binario(velas, index_entrada, direccion):
     entrada = velas[index_entrada]["close"]
     vela_siguiente = velas[index_entrada + 1]
@@ -1210,7 +1215,10 @@ def crear_registro_resultado(
 
         "tipo": senal.get("tipo", ""),
         "activo": senal.get("activo", ""),
-        "fecha": velas[idx_entrada]["from"],
+        "fecha": _timestamp_disponible_cierre(
+            velas,
+            idx_entrada,
+        ),
         "direccion": senal.get("direccion", ""),
         "patron": senal.get("patron", ""),
         "puntaje": senal.get("puntaje", 0),
@@ -2531,7 +2539,10 @@ def crear_registro_resultado(
             "resultado"
         ],
 
-        "fecha_senal": velas[idx]["from"],
+        "fecha_senal": _timestamp_disponible_cierre(
+            velas,
+            idx,
+        ),
 
         "precio_entrada_hipotetico": velas[idx][
             "close"
@@ -4777,13 +4788,19 @@ def ejecutar_backtest(datasets):
                         "idx_senal": idx,
                         "idx_entrada": idx_entrada,
                         "fecha_senal": (
-                            velas[idx]["from"]
+                            _timestamp_disponible_cierre(
+                                velas,
+                                idx,
+                            )
                             if isinstance(idx, int)
                             and 0 <= idx < len(velas)
                             else None
                         ),
                         "fecha_entrada": (
-                            velas[idx_entrada]["from"]
+                            _timestamp_disponible_cierre(
+                                velas,
+                                idx_entrada,
+                            )
                             if isinstance(idx_entrada, int)
                             and 0 <= idx_entrada < len(velas)
                             else None
