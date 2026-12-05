@@ -40,6 +40,14 @@ def evidencia():
 
 class BootstrapPracticeTest(unittest.TestCase):
     def setUp(self):
+        # Aislar la opcion experimental del entorno del usuario: las
+        # pruebas de suspension deben comprobar el default real (apagado).
+        env_bootstrap = patch.dict(
+            "os.environ",
+            {"BOOTIQ_EXPERIMENTO_BOOTSTRAP_PRACTICE": "0"},
+        )
+        env_bootstrap.start()
+        self.addCleanup(env_bootstrap.stop)
         # Las pruebas históricas ejercitan los filtros de la excepción
         # con autorización experimental explícita, no el valor de producción.
         self.reportes_temporales = tempfile.TemporaryDirectory()
