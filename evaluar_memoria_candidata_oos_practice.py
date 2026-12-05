@@ -66,7 +66,18 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
     sin_fuentes = 0
     for row in validacion:
         respuesta = evaluar_aprendizaje_historico(row, memoria=memoria)
-        usa_fuentes = bool(respuesta.get("aprendizaje_encontrado"))
+        # No contar como cobertura utilizable una coincidencia generica
+        # sin fuente principal: no puede sustentar una probabilidad V3.
+        principal = respuesta.get("fuente_probabilidad_principal")
+        principal_utilizable = (
+            isinstance(principal, dict)
+            and bool(str(principal.get("nivel") or "").strip())
+            and bool(str(principal.get("clave") or "").strip())
+        )
+        usa_fuentes = (
+            bool(respuesta.get("aprendizaje_encontrado"))
+            and principal_utilizable
+        )
         con_fuentes += int(usa_fuentes)
         sin_fuentes += int(not usa_fuentes)
         if not usa_fuentes:
@@ -92,11 +103,10 @@ def evaluar_candidata_oos(train, validacion, ruta_candidata):
                         banda = "60_A_69"
                     else:
                         banda = "70_O_MAS"
-            principal = respuesta.get("fuente_probabilidad_principal") or {}
-            if isinstance(principal, dict):
-                nivel = str(principal.get("nivel") or "SIN_NIVEL")
+            if principal_utilizable:
+                nivel = str(principal["nivel"])
                 fuentes[nivel] += 1
-                if principal and prob_valida:
+                if prob_valida:
                     observado = int(
                         str(row["resultado_hipotetico"]).strip().upper()
                         == "WIN"
