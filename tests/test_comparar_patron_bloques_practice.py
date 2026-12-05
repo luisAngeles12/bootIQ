@@ -40,6 +40,32 @@ class ComparadorBloquesTests(unittest.TestCase):
         self.assertFalse(resultado["autoriza_operaciones"])
         self.assertFalse(resultado["cambios_en_selector"])
 
+    def test_intervalo_wilson_y_metricas_por_dia_no_autorizan(self):
+        train = bloque(10, "", -25, 20.75)
+        test_a = bloque(11, "", -25, 20.75)
+        test_b = bloque(12, "", 20.75, -25)
+        r = comparar_bloques([train, test_a, test_b])
+        self.assertEqual(r["numero_dias_test"], 2)
+        self.assertEqual(len(r["test_por_dia_utc"]), 2)
+        self.assertEqual(r["test_baseline"]["minutos_independientes"], 40)
+        self.assertEqual(r["test_categoria"]["minutos_independientes"], 8)
+        self.assertIsNotNone(r["test_baseline"]["wilson_inferior_95_pct"])
+        self.assertFalse(r["demostracion_mejora_rentabilidad"])
+        self.assertFalse(r["replica_direccion_del_deterioro_en_cada_bloque"])
+        self.assertFalse(r["autoriza_operaciones"])
+
+    def test_operaciones_simultaneas_no_inflan_wilson(self):
+        train = bloque(10, "", -25, 20.75)
+        test = bloque(11, "", -25, 20.75)
+        # Dos órdenes válidas en el mismo minuto y distintos activos:
+        # siguen siendo dos cierres, pero un único minuto estadístico.
+        test["operaciones"][1]["fecha"] = test["operaciones"][0]["fecha"]
+        test["operaciones"][1]["activo"] = "EURUSD"
+        r = comparar_bloques([train, test])
+        self.assertEqual(r["test_baseline"]["n"], 20)
+        self.assertEqual(r["test_baseline"]["minutos_independientes"], 19)
+        self.assertEqual(r["test_baseline"]["simultaneas_mismo_minuto"], 1)
+
     def test_no_confunde_reporte_resumido_con_cierres(self):
         train = bloque(10, "", -25, 20.75)
         test = bloque(11, "", -25, 20.75)
