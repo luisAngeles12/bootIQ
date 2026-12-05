@@ -93,6 +93,30 @@ class ComparadorBloquesTests(unittest.TestCase):
         self.assertFalse(r["autoriza_operaciones"])
         self.assertFalse(r["cambios_en_selector"])
 
+    def test_bootstrap_no_se_presenta_como_evidencia_selector_v3(self):
+        train = bloque(10, "", -25, 20.75)
+        test = bloque(11, "", -25, 20.75)
+        for b in (train, test):
+            for op in b["operaciones"]:
+                op["origen_autoridad"] = "BOOTSTRAP_PRACTICE_SIN_HISTORIAL"
+        r = comparar_bloques([train, test])
+        self.assertTrue(r["autoridad_comparable"])
+        self.assertFalse(r["procedencia_aporta_evidencia_del_cerebro_v3"])
+        self.assertEqual(r["origenes_test"]["BOOTSTRAP_PRACTICE_SIN_HISTORIAL"], 20)
+        self.assertFalse(r["demostracion_mejora_rentabilidad"])
+
+    def test_no_compara_cohortes_de_bootstrap_con_cerebro(self):
+        train = bloque(10, "", -25, 20.75)
+        test = bloque(11, "", -25, 20.75)
+        for op in train["operaciones"]:
+            op["origen_autoridad"] = "BOOTSTRAP_PRACTICE_SIN_HISTORIAL"
+        for op in test["operaciones"]:
+            op["origen_autoridad"] = "CEREBRO_UNICO"
+        r = comparar_bloques([train, test])
+        self.assertEqual(r["estado"], "AUTORIDADES_NO_COMPARABLES")
+        self.assertNotIn("categoria_congelada", r)
+        self.assertFalse(r["autoriza_operaciones"])
+
     def test_no_confunde_reporte_resumido_con_cierres(self):
         train = bloque(10, "", -25, 20.75)
         test = bloque(11, "", -25, 20.75)
