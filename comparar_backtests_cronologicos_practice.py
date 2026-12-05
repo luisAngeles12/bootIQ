@@ -95,6 +95,7 @@ def _resumen(registros, ganancia_win=None, perdida_loss=None):
     empates = n-wins-losses
     salida = {
         "n": n, "wins": wins, "losses": losses, "empates": empates,
+        "winrate_sobre_total_pct": round(100 * wins/n, 2) if n else None,
         "winrate_pct": round(100 * wins/(wins+losses), 2)
         if wins+losses else None,
     }
@@ -108,15 +109,20 @@ def _resumen(registros, ganancia_win=None, perdida_loss=None):
 
 def _ventanas_20(registros, ganancia_win=None, perdida_loss=None):
     ventanas = []
+    aciertos = []
+    economicamente_evaluables = ganancia_win is not None and perdida_loss is not None
     for i in range(max(0, len(registros)-19)):
         resumen = _resumen(registros[i:i+20], ganancia_win, perdida_loss)
-        cumple = resumen["winrate_pct"] is not None and resumen["winrate_pct"] >= 60
-        if ganancia_win is not None:
-            cumple = cumple and resumen["neto_teorico"] > 0
-        ventanas.append(cumple)
-    return {"total": len(ventanas),
-            "bajo_objetivo": len(ventanas)-sum(ventanas),
-            "todas_cumplen": bool(ventanas) and all(ventanas)}
+        cumple_aciertos = resumen["wins"] >= 12
+        aciertos.append(cumple_aciertos)
+        if economicamente_evaluables:
+            ventanas.append(cumple_aciertos and resumen["neto_teorico"] > 0)
+    return {"total": len(aciertos),
+            "bajo_objetivo": len(ventanas)-sum(ventanas) if economicamente_evaluables else len(aciertos)-sum(aciertos),
+            "todas_cumplen": bool(ventanas) and all(ventanas) if economicamente_evaluables else False,
+            "bajo_objetivo_aciertos": len(aciertos)-sum(aciertos),
+            "todas_cumplen_aciertos": bool(aciertos) and all(aciertos),
+            "objetivo_economico_evaluable": economicamente_evaluables}
 
 
 def comparar(antes, despues, ganancia_win=None, perdida_loss=None):
