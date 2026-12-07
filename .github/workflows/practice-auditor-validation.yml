@@ -47,3 +47,8 @@ jobs:
           python -m py_compile comparar_patron_bloques_practice.py analizar_significancia_price_action_practice.py
           python -m unittest discover -s tests -p 'test_comparar_patron_bloques_practice.py' -v
           python -m unittest discover -s tests -p 'test_analizar_significancia_price_action_practice.py' -v
+
+      - name: Install isolated statistics test dependency
+        run: python -m pip install pandas==2.2.3
+      - name: Loss streak equivalence regression (offline)
+        run: python -m unittest discover -s tests -p 'test_estadisticas_racha_regresion.py' -v
