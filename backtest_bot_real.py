@@ -4375,7 +4375,12 @@ def ejecutar_backtest(datasets):
             continue
     
         senales_ronda = []
-        activos_malos_ronda = activos_bloqueables()
+        # Cold-start research only: never consult live trade history in this mode.
+        # No simulated authorized trades are expected without historical memory.
+        if os.getenv("BOOTIQ_BACKTEST_ESTADISTICAS_AISLADAS") == "1":
+            activos_malos_ronda = []
+        else:
+            activos_malos_ronda = activos_bloqueables()
     
         for data in datasets_ronda:
             activo = data["activo"]
