@@ -2,7 +2,17 @@
 import unittest
 from unittest.mock import patch
 import pandas as pd
-import estadisticas as e
+import sys
+import types
+
+# Configuracion sintetica exclusiva de esta importacion: no requiere config local.
+from unittest.mock import patch as _patch
+with _patch.dict(sys.modules, {"config": types.SimpleNamespace(HISTORIAL_CSV="historial_no_usado.csv")}):
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("estadisticas_regresion_aislada", Path(__file__).resolve().parents[1] / "estadisticas.py")
+    e = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(e)
 
 
 class RachaRegresion(unittest.TestCase):
