@@ -10464,7 +10464,15 @@ def main():
         "Ejecutando backtest usando analizar_activo() real..."
     )
 
-    resultados = ejecutar_backtest(datasets)
+    if os.getenv("BOOTIQ_BACKTEST_ESTADISTICAS_AISLADAS") == "1":
+        if ACTUALIZAR_APRENDIZAJE or ACTUALIZAR_APRENDIZAJE_PROTOCOLO:
+            raise RuntimeError("AISLAMIENTO_REQUIERE_MEMORIA_CONGELADA")
+        from bootstrap_practice import aislar_bootstrap_backtest
+        print("BOOTSTRAP BACKTEST: VETO AISLADO SIN INFORMES LIVE")
+        with aislar_bootstrap_backtest():
+            resultados = ejecutar_backtest(datasets)
+    else:
+        resultados = ejecutar_backtest(datasets)
 
     # guardar_resultados(resultados)
     if (
