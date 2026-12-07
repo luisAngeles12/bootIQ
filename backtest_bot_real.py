@@ -4261,6 +4261,15 @@ def registrar_resultado_protegido(
     resultados.append(funcion_registro(**kwargs))
     return True
 
+def activos_bloqueables_backtest():
+    """Cold-start diagnostic only; default preserves official behavior."""
+    if os.getenv("BOOTIQ_BACKTEST_ESTADISTICAS_AISLADAS") == "1":
+        if ACTUALIZAR_APRENDIZAJE or ACTUALIZAR_APRENDIZAJE_PROTOCOLO:
+            raise RuntimeError("AISLAMIENTO_REQUIERE_MEMORIA_CONGELADA")
+        return []
+    return activos_bloqueables()
+
+
 def ejecutar_backtest(datasets):
     """
     Orquestador oficial del backtest BootIQ.
@@ -4377,10 +4386,7 @@ def ejecutar_backtest(datasets):
         senales_ronda = []
         # Cold-start research only: never consult live trade history in this mode.
         # No simulated authorized trades are expected without historical memory.
-        if os.getenv("BOOTIQ_BACKTEST_ESTADISTICAS_AISLADAS") == "1":
-            activos_malos_ronda = []
-        else:
-            activos_malos_ronda = activos_bloqueables()
+        activos_malos_ronda = activos_bloqueables_backtest()
     
         for data in datasets_ronda:
             activo = data["activo"]
