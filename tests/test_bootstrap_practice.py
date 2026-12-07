@@ -63,6 +63,28 @@ class BootstrapPracticeTest(unittest.TestCase):
         self.bootstrap_habilitado.start()
         self.addCleanup(self.bootstrap_habilitado.stop)
 
+    def test_aislamiento_no_consulta_informes_ni_autoriza(self):
+        with patch.object(b, "_hay_bloque_practice_fallido", side_effect=AssertionError("consulta externa")), patch.object(b, "MODO_CUENTA", "PRACTICE"):
+            with b.aislar_bootstrap_backtest():
+                self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                with b.aislar_bootstrap_backtest():
+                    self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+            with self.assertRaises(AssertionError):
+                b.habilitable_sin_memoria(evidencia(), decision_sin_datos())
+
+    def test_aislamiento_restaura_contexto_tras_excepcion(self):
+        with patch.object(b, "MODO_CUENTA", "PRACTICE"), patch.object(b, "_hay_bloque_practice_fallido", return_value=False) as informes:
+            self.assertTrue(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+            informes.reset_mock()
+            with self.assertRaisesRegex(RuntimeError, "prueba"):
+                with b.aislar_bootstrap_backtest():
+                    self.assertFalse(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+                    informes.assert_not_called()
+                    raise RuntimeError("prueba")
+            self.assertTrue(b.habilitable_sin_memoria(evidencia(), decision_sin_datos()))
+            informes.assert_called()
+
     def test_suspension_por_defecto_bloquea_incluso_setup_valido(self):
         with patch.object(b, "MODO_CUENTA", "PRACTICE"), patch.object(
             b, "PERMITIR_BOOTSTRAP_SIN_MEMORIA", False
