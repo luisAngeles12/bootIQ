@@ -55,3 +55,6 @@ jobs:
 
       - name: Consensus and setup diagnostic telemetry (offline)
         run: python -m unittest discover -s tests -p 'test_telemetria_consenso_setup_backtest.py' -v
+
+      - name: Frozen predictive hypothesis evaluation (offline)
+        run: python -m unittest discover -s tests -p 'test_evaluar_hipotesis_predictivas.py' -v
