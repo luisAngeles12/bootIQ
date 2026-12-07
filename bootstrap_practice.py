@@ -3,6 +3,8 @@
 No declara evidencia estadistica, no cambia umbrales y nunca autoriza REAL.
 La conexion se verifica otra vez inmediatamente antes de enviar la orden.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 import os
 from pathlib import Path
@@ -15,6 +17,19 @@ from config import (
 REPORTES_BLOQUES_DIR = (
     Path(__file__).resolve().parent / "reportes_bloques_20_practice"
 )
+
+
+_BOOTSTRAP_AISLADO = ContextVar("bootiq_bootstrap_aislado", default=False)
+
+
+@contextmanager
+def aislar_bootstrap_backtest():
+    """Veto experimental local al contexto; no consulta informes LIVE."""
+    token = _BOOTSTRAP_AISLADO.set(True)
+    try:
+        yield
+    finally:
+        _BOOTSTRAP_AISLADO.reset(token)
 
 
 def _hay_bloque_practice_fallido():
@@ -76,6 +91,8 @@ def _permiso_experimental_practice():
 
 
 def habilitable_sin_memoria(evidencia, decision):
+    if _BOOTSTRAP_AISLADO.get():
+        return False
     # R9: el bloque oficial 20/20 bootstrap terminó con neto negativo.
     # La excepción queda suspendida por defecto hasta validación externa.
     # No afecta a las decisiones V3 con fuente estadística válida.
