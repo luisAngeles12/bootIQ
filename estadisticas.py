@@ -227,12 +227,11 @@ def perdidas_consecutivas_activo(
     contador = 0
     ultima_fecha = None
 
-    for _, fila in df_activo.iloc[::-1].iterrows():
-        resultado = fila["resultado"]
+    for resultado, fecha in zip(df_activo["resultado"].iloc[::-1], df_activo["fecha"].iloc[::-1]):
 
         if resultado < 0:
             contador += 1
-            ultima_fecha = fila["fecha"]
+            ultima_fecha = fecha
         elif resultado > 0:
             break
 
