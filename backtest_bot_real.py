@@ -1233,6 +1233,16 @@ def crear_registro_resultado(
             senal.get("razones_consenso", "")
         ),
 
+        "consenso_diagnostico": senal.get("consenso_diagnostico", ""),
+        "nivel_consenso_diagnostico": senal.get("nivel_consenso_diagnostico", ""),
+        "ajuste_consenso_diagnostico": senal.get("ajuste_consenso_diagnostico", ""),
+        "razones_consenso_diagnostico": senal.get("razones_consenso_diagnostico", ""),
+        "consenso_operativo_activo": senal.get("consenso_operativo_activo", ""),
+        "nivel_setup_diagnostico": senal.get("nivel_setup_diagnostico", ""),
+        "estado_setup_diagnostico": senal.get("estado_setup_diagnostico", ""),
+        "confianza_setup_diagnostico": senal.get("confianza_setup_diagnostico", ""),
+        "setup_puntuacion_contextual_operativa": senal.get("setup_puntuacion_contextual_operativa", ""),
+
         "calidad": senal.get("calidad", ""),
         "rsi": senal.get("rsi", ""),
 
@@ -4970,6 +4980,15 @@ def guardar_resultados(resultados):
         "nivel_consenso",
         "ajuste_consenso",
         "razones_consenso",
+        "consenso_diagnostico",
+        "nivel_consenso_diagnostico",
+        "ajuste_consenso_diagnostico",
+        "razones_consenso_diagnostico",
+        "consenso_operativo_activo",
+        "nivel_setup_diagnostico",
+        "estado_setup_diagnostico",
+        "confianza_setup_diagnostico",
+        "setup_puntuacion_contextual_operativa",
         "calidad",
         "rsi",
 
