@@ -8,7 +8,10 @@ from itertools import groupby
 from auditoria_causal_m1 import preparar_registros
 
 FEATURES = ("patron", "direccion", "tipo_mercado", "estado_tendencia", "accion_precio")
-MODELS = ("M0", "M1", "M2")
+BASE_MODELS = ("M0", "M1", "M2")
+MODELS = BASE_MODELS + ("M3", "M4")
+SHRINKAGE = 20
+NEUTRAL_WEIGHT = 0.5
 
 
 def keys(row):
@@ -40,11 +43,21 @@ def evaluate(rows):
             kk = index[(t, event[1])]
             probs = {}
             counts = {}
-            for model, k in zip(MODELS, kk):
+            for model, k in zip(BASE_MODELS, kk):
                 c = history[k]
                 n = c["WIN"] + c["LOSS"]
                 probs[model] = (c["WIN"] + 1) / (n + 2)
                 counts[model] = n
+            # Fixed research hyperparameters; no fitting on future labels.
+            # Parent frequencies are empirical shrinkage targets, not
+            # independent evidence or a calibrated posterior interval.
+            parent = probs["M0"]
+            for model, k in zip(("M1", "M2"), kk[1:]):
+                parent = (history[k]["WIN"] + SHRINKAGE * parent) / (counts[model] + SHRINKAGE)
+            probs["M3"] = parent
+            probs["M4"] = (1 - NEUTRAL_WEIGHT) * parent + NEUTRAL_WEIGHT * 0.5
+            # Specific-context support; zero does not mean no parent evidence.
+            counts["M3"] = counts["M4"] = counts["M2"]
             predictions.append({"fecha_senal": t, "activo": event[1],
                                 "prob": probs, "n": counts, "label": event[3]})
             pending.append((event, kk))
@@ -78,7 +91,11 @@ def main():
         predictions = evaluate(csv.DictReader(f))
     print(json.dumps({"research_only": True, "strict_cutoff": True,
                       "availability": "signal_plus_60_requires_verified_M1",
-                      "smoothing": "Beta(1,1)", "models": metrics(predictions)}, indent=2))
+                      "smoothing": "Beta(1,1) for M0-M2",
+                      "hierarchical_strength": SHRINKAGE,
+                      "neutral_weight": NEUTRAL_WEIGHT,
+                      "M3_M4_cold_start": "specific_context_only",
+                      "models": metrics(predictions)}, indent=2))
 
 
 if __name__ == "__main__":
