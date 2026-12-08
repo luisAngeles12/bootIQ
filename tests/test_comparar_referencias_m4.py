@@ -69,7 +69,27 @@ class MatchedTests(unittest.TestCase):
         self.assertTrue(all(s["n"]==1 for s in r["all_matched"].values()))
 
     def test_boundary(self):
+        rows=self.candles()+[Candle("A",self.t+60,12,11,13,9,1)]
+        last=dict(self.record(direction="put"),fecha_senal=str(self.t+60))
+        with patch.object(m,"CORTE_DESARROLLO",self.t+120):
+            report=m.compare_matched(rows,[self.record(),last])
+        self.assertEqual(report["input_signals"],2)
+        self.assertEqual(report["signals"],1)
+        self.assertEqual(report["boundary_exclusion_count"],1)
+        self.assertEqual(report["boundary_exclusions"][0]["maturity_ts"],self.t+120)
+
+    def test_boundary_only_empty(self):
         with patch.object(m,"CORTE_DESARROLLO",self.t+60):
+            with self.assertRaisesRegex(ValueError,"EMPTY_COHORT"):
+                m.compare_matched(self.candles(),[self.record()])
+
+    def test_boundary_still_checks_label(self):
+        with patch.object(m,"CORTE_DESARROLLO",self.t+60):
+            with self.assertRaisesRegex(ValueError,"LEGACY_LABEL_MISMATCH"):
+                m.compare_matched(self.candles(),[self.record(label="LOSS")])
+
+    def test_signal_at_cut_rejected(self):
+        with patch.object(m,"CORTE_DESARROLLO",self.t):
             with self.assertRaisesRegex(ValueError,"INVALID_SIGNAL_ID"):
                 m.compare_matched(self.candles(),[self.record()])
 
