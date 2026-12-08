@@ -1208,6 +1208,10 @@ def crear_registro_resultado(
     if not isinstance(fuente_cc2_respaldo, dict):
         fuente_cc2_respaldo = {}
 
+    # Offline diagnostics only; no changes to the original signal or decision.
+    from motor_confirmacion import decidir_confirmacion
+    confirmacion_sombra = decidir_confirmacion(dict(senal))
+
     registro = {
         # ==================================================
         # DATOS GENERALES
@@ -1483,6 +1487,14 @@ def crear_registro_resultado(
                 ),
             )
         ),
+
+        "estado_operativo_setup": senal.get("estado_operativo_setup", ""),
+        "confirmacion_sombra_nivel": confirmacion_sombra["nivel"],
+        "confirmacion_sombra_accion": confirmacion_sombra["accion"],
+        "confirmacion_sombra_indice": confirmacion_sombra["indice"],
+        "confirmacion_sombra_razon": confirmacion_sombra["razon"],
+        "confirmacion_sombra_usa_riesgo_legacy": confirmacion_sombra["usa_riesgo_legacy"],
+        "confirmacion_sombra_inputs": __import__("json").dumps({k: senal.get(k) for k in ("modo_entrada_setup", "estado_operativo_setup", "requiere_ruptura_setup", "requiere_confirmacion_setup", "riesgo_estructural_critico_setup", "riesgo_protocolo")}, ensure_ascii=False, default=str),
 
         "puntaje_extra_setup": senal.get(
             "puntaje_extra_setup",
@@ -5037,6 +5049,16 @@ def guardar_resultados(resultados):
         "tipo_setup",
         "calidad_setup",
         "modo_entrada_setup",
+        "estado_operativo_setup",
+        "requiere_ruptura_setup",
+        "requiere_confirmacion_setup",
+        "riesgo_estructural_critico_setup",
+        "confirmacion_sombra_nivel",
+        "confirmacion_sombra_accion",
+        "confirmacion_sombra_indice",
+        "confirmacion_sombra_razon",
+        "confirmacion_sombra_usa_riesgo_legacy",
+        "confirmacion_sombra_inputs",
         "puntaje_extra_setup",
         "riesgo_extra_setup",
         "balance_setup",
