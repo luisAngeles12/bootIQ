@@ -383,7 +383,8 @@ class ExtractTests(unittest.TestCase):
         o=LevelTests().opportunity()
         h=o.history[:-1]+(Candle("A",o.signal_ts-60,9,10,12,8,1),)
         f=extract(Opportunity("A",o.signal_ts,h))
-        self.assertAlmostEqual(f["signed_body_expansion"],.25*4/(30/14))
+        # Prior 14 ranges: thirteen of 2 and one of 3; current excluded.
+        self.assertAlmostEqual(f["signed_body_expansion"],.25*4/(29/14))
         self.assertAlmostEqual(f["support_proximity_lower_wick"],.25/(1+f["support_distance_atr14"]))
         self.assertAlmostEqual(f["resistance_proximity_upper_wick"],.5/(1+f["resistance_distance_atr14"]))
 
