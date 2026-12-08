@@ -291,5 +291,85 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(tuple(structure(self.opportunity([10]*21))),STRUCTURE_NAMES)
 
 
+class LevelTests(unittest.TestCase):
+    t=1800000000
+
+    def opportunity(self, scale=1, n=30, pivots=True, flat=False, close=10):
+        h=[]
+        for i in range(n):
+            v=close if i==n-1 else 10
+            hi=v+(0 if flat else 1)
+            lo=v-(0 if flat else 1)
+            if pivots and i==10:
+                lo=8
+            if pivots and i==20:
+                hi=12
+            h.append(Candle("A",self.t-60*(n-i),v*scale,v*scale,hi*scale,lo*scale,1))
+        return Opportunity("A",self.t,tuple(h))
+
+    def test_confirmed_pivots(self):
+        from variables_prospectivas import levels
+        f=levels(self.opportunity())
+        self.assertEqual(f["support_available"],1)
+        self.assertEqual(f["resistance_available"],1)
+        self.assertAlmostEqual(f["support_distance_atr14"],2/(29/14))
+        self.assertAlmostEqual(f["resistance_distance_atr14"],2/(29/14))
+        self.assertEqual(f["support_age_minutes"],19)
+        self.assertEqual(f["resistance_age_minutes"],9)
+
+    def test_missing_pivots(self):
+        from variables_prospectivas import levels
+        f=levels(self.opportunity(pivots=False))
+        self.assertTrue(all(v==0 for v in f.values()))
+
+    def test_flat(self):
+        from variables_prospectivas import levels
+        f=levels(self.opportunity(pivots=False,flat=True))
+        self.assertEqual(f["level_atr_zero"],1)
+        self.assertEqual(f["support_available"],0)
+
+    def test_scale_invariance(self):
+        from variables_prospectivas import levels
+        a=levels(self.opportunity())
+        b=levels(self.opportunity(scale=100))
+        for k in a:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_levels_on_correct_side(self):
+        from variables_prospectivas import levels
+        f=levels(self.opportunity(close=13))
+        self.assertEqual(f["resistance_available"],0)
+        self.assertEqual(f["support_available"],1)
+
+    def test_unconfirmed_recent_pivot_rejected(self):
+        from variables_prospectivas import levels
+        o=self.opportunity(pivots=False)
+        h=list(o.history)
+        c=h[-2]
+        h[-2]=Candle("A",c.opened,10,10,11,7,1)
+        self.assertEqual(levels(Opportunity("A",self.t,tuple(h)))["support_available"],0)
+
+    def test_current_candle_excluded_from_atr_and_pivots(self):
+        from variables_prospectivas import levels
+        o=self.opportunity()
+        h=o.history[:-1]+(Candle("A",self.t-60,10,10,20,1,1),)
+        self.assertEqual(levels(o),levels(Opportunity("A",self.t,h)))
+
+    def test_short_history(self):
+        from variables_prospectivas import levels
+        with self.assertRaisesRegex(ValueError,"INSUFFICIENT_LEVEL_HISTORY"):
+            levels(self.opportunity(n=29))
+
+    def test_future_rejected(self):
+        from variables_prospectivas import levels
+        o=self.opportunity()
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            levels(Opportunity("A",self.t-60,o.history))
+
+    def test_schema(self):
+        from variables_prospectivas import levels, LEVEL_NAMES
+        self.assertEqual(tuple(levels(self.opportunity())),LEVEL_NAMES)
+
+
 if __name__=="__main__":
     unittest.main()
