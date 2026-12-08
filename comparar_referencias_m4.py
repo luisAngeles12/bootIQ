@@ -31,12 +31,13 @@ def compare_matched(candles, records):
     prices={(c.asset,c.opened):c for c in candles}
     rows=[]
     seen=set()
+    boundary_exclusions=[]
     for record in records:
         a=record["activo"]
         t=int(record["fecha_senal"])
         key=(a,t)
         d=record["direccion"].strip().upper()
-        if key in seen or t%60 or not FRONTERA<=t or t+60>=CORTE_DESARROLLO or d not in ("CALL","PUT"):
+        if key in seen or t%60 or not FRONTERA<=t or t>=CORTE_DESARROLLO or d not in ("CALL","PUT"):
             raise ValueError("INVALID_SIGNAL_ID")
         if record["estado_operacion"]!="CANCELADA_CEREBRO":
             raise ValueError("UNEXPECTED_NON_COLD_START_RECORD")
@@ -54,6 +55,9 @@ def compare_matched(candles, records):
         row=dict(asset=a,t=t,outcome=outcome,M4=d,pattern=record["patron"])
         for name in MODELS:
             row[name]=reference(name)((o,),())[1]
+        if t+60==CORTE_DESARROLLO:
+            boundary_exclusions.append({"asset":a,"signal_ts":t,"maturity_ts":t+60,"reason":"MATURITY_AT_EXCLUSIVE_END"})
+            continue
         rows.append(row)
     if not rows:
         raise ValueError("EMPTY_COHORT")
@@ -75,6 +79,8 @@ def compare_matched(candles, records):
             out[name]=s
         return out
     return {"status":"DEVELOPMENT_ONLY","signals":len(rows),"label_mismatches":0,
+            "input_signals":len(seen),"boundary_exclusions":boundary_exclusions,
+            "boundary_exclusion_count":len(boundary_exclusions),
             "simultaneous_minutes":sum(len(g)>1 for g in groups.values()),
             "nonoverlap_signals":len(nonoverlap),"all_matched":report(rows),
             "nonoverlap_matched":report(nonoverlap),
