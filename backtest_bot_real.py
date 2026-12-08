@@ -1221,6 +1221,11 @@ def crear_registro_resultado(
         ),
         "direccion": senal.get("direccion", ""),
         "patron": senal.get("patron", ""),
+        "cantidad_candidatas_evaluadas": senal.get("cantidad_candidatas_evaluadas", ""),
+        "resumen_competencia_estrategias": __import__("json").dumps(
+            senal.get("resumen_competencia_estrategias", []),
+            ensure_ascii=False, default=str,
+        ),
         "puntaje": senal.get("puntaje", 0),
         "prioridad": senal.get("prioridad", 0),
         "score_final": senal.get("score_final", 0),
@@ -4968,6 +4973,8 @@ def ejecutar_backtest(datasets):
 
 def guardar_resultados(resultados):
     campos = [
+        "cantidad_candidatas_evaluadas",
+        "resumen_competencia_estrategias",
         "tipo",
         "activo",
         "fecha",
