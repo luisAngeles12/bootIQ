@@ -8,6 +8,7 @@ import requests
 import ssl
 import socket
 import atexit
+import websocket
 from collections import Counter, deque
 from iqoptionapi.http.login import Login
 from iqoptionapi.http.loginv2 import Loginv2
@@ -69,6 +70,9 @@ from iqoptionapi.ws.objects.listinfodata import ListInfoData
 from iqoptionapi.ws.objects.betinfo import Game_betinfo_data
 import iqoptionapi.global_value as global_value
 from collections import defaultdict
+
+
+_websocket_open_lock = threading.Lock()
 
 
 def nested_dict(n, type):
@@ -842,36 +846,82 @@ class IQOptionAPI(object):  # pylint: disable=too-many-instance-attributes
         requests.utils.add_dict_to_cookiejar(self.session.cookies, cookies)
 
     def start_websocket(self, timeout=10.0):
-        global_value.check_websocket_if_connect = None
-        global_value.check_websocket_if_error = False
-        global_value.websocket_error_reason = None
+        # websocket-client 0.56 reads its global default when constructing
+        # the transport. Serialize BootIQ openings and restore that default
+        # on every exit. Never replace a still-running previous session.
+        with _websocket_open_lock:
+            previous = getattr(self, "websocket_thread", None)
+            if previous is not None and previous.is_alive():
+                return False, "WEBSOCKET_CLOSE_TIMEOUT"
 
-        self.websocket_client = WebsocketClient(self)
+            limit = max(0.1, float(timeout))
+            original = websocket.getdefaulttimeout()
+            transport_timeout = min(8.0, max(0.05, limit * 0.8))
+            if original is not None and original > 0:
+                transport_timeout = min(original, transport_timeout)
 
-        self.websocket_thread = threading.Thread(target=self.websocket.run_forever, kwargs={'sslopt': {
-                                                 "check_hostname": False, "cert_reqs": ssl.CERT_NONE, "ca_certs": "cacert.pem"}})  # for fix pyinstall error: cafile, capath and cadata cannot be all omitted
-        self.websocket_thread.daemon = True
-        self.websocket_thread.start()
-        deadline = time.monotonic() + max(0.1, float(timeout))
-        while time.monotonic() < deadline:
+            global_value.check_websocket_if_connect = None
+            global_value.check_websocket_if_error = False
+            global_value.websocket_error_reason = None
+            self.websocket_client = WebsocketClient(self)
+            app = self.websocket_client.wss
+            original_on_open = app.on_open
+            cancelled = threading.Event()
+            callback_lock = threading.Lock()
+
+            def on_open(*args):
+                with callback_lock:
+                    if cancelled.is_set():
+                        # An opening completed after its caller abandoned it.
+                        app.keep_running = False
+                        return
+                    # Restore established-session behavior BEFORE publishing
+                    # the successful connection flag.
+                    app.sock.settimeout(original)
+                    original_on_open(*args)
+
+            app.on_open = on_open
+            success = False
+            websocket.setdefaulttimeout(transport_timeout)
             try:
-                if global_value.check_websocket_if_error:
-                    return False, global_value.websocket_error_reason
-                if global_value.check_websocket_if_connect == 0:
-                    return False, "Websocket connection closed."
-                elif global_value.check_websocket_if_connect == 1:
-                    return True, None
-            except Exception as e:
-                return False, str(e)
+                self.websocket_thread = threading.Thread(
+                    target=app.run_forever,
+                    kwargs={"sslopt": {
+                        "check_hostname": False,
+                        "cert_reqs": ssl.CERT_NONE,
+                        "ca_certs": "cacert.pem",
+                    }},
+                )
+                self.websocket_thread.daemon = True
+                self.websocket_thread.start()
+                deadline = time.monotonic() + limit
+                while time.monotonic() < deadline:
+                    with callback_lock:
+                        if global_value.check_websocket_if_error:
+                            cancelled.set()
+                            return False, global_value.websocket_error_reason
+                        if global_value.check_websocket_if_connect == 0:
+                            cancelled.set()
+                            return False, "Websocket connection closed."
+                        if global_value.check_websocket_if_connect == 1:
+                            success = True
+                            return True, None
+                    time.sleep(0.01)
 
-            time.sleep(0.01)
-
-        logging.error(
-            "**error** websocket connect timeout after %.1f sec",
-            max(0.1, float(timeout)),
-        )
-        self.close(timeout=1.0)
-        return False, "WEBSOCKET_OPEN_TIMEOUT"
+                logging.error(
+                    "**error** websocket connect timeout after %.1f sec",
+                    limit,
+                )
+                return False, "WEBSOCKET_OPEN_TIMEOUT"
+            finally:
+                with callback_lock:
+                    if not success:
+                        cancelled.set()
+                websocket.setdefaulttimeout(original)
+                if not success:
+                    thread = getattr(self, "websocket_thread", None)
+                    if thread is not None and thread.ident is not None:
+                        self.close(timeout=1.0)
 
     # @tokensms.setter
     def setTokenSMS(self, response):
