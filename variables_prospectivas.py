@@ -192,3 +192,36 @@ def levels(opportunity):
     if not all(isfinite(v) for v in values):
         raise ValueError("NONFINITE_FEATURE")
     return dict(zip(LEVEL_NAMES, values))
+
+
+INTERACTION_NAMES = (
+    "signed_body_expansion", "wick_imbalance_position",
+    "efficiency_volatility", "momentum_structure",
+    "support_proximity_lower_wick", "resistance_proximity_upper_wick",
+)
+BASE_NAMES = FEATURE_NAMES + VOLATILITY_NAMES + MOMENTUM_NAMES + STRUCTURE_NAMES + LEVEL_NAMES
+ALL_FEATURE_NAMES = BASE_NAMES + INTERACTION_NAMES
+
+
+def extract(opportunity):
+    """Fixed feature schema; no fitting, labels, external state or decisions."""
+    result = {}
+    for family in (geometry, volatility, momentum, structure, levels):
+        result.update(family(opportunity))
+    f = result
+    values = (
+        f["body_direction"] * f["body_fraction"] * f["range_to_prior14"],
+        (f["lower_wick_fraction"]-f["upper_wick_fraction"]) * (2*f["close_position"]-1),
+        f["efficiency10"] * f["atr5_to_atr14"],
+        f["return5"] * (2*f["structure_position20"]-1),
+        f["lower_wick_fraction"]/(1+f["support_distance_atr14"])
+        if f["support_available"] and not f["level_atr_zero"] else 0.0,
+        f["upper_wick_fraction"]/(1+f["resistance_distance_atr14"])
+        if f["resistance_available"] and not f["level_atr_zero"] else 0.0,
+    )
+    result.update(zip(INTERACTION_NAMES, values))
+    if tuple(result) != ALL_FEATURE_NAMES or len(set(ALL_FEATURE_NAMES)) != len(ALL_FEATURE_NAMES):
+        raise ValueError("INVALID_FEATURE_SCHEMA")
+    if not all(isfinite(v) for v in result.values()):
+        raise ValueError("NONFINITE_FEATURE")
+    return result
