@@ -111,3 +111,35 @@ def momentum(opportunity):
     if not all(isfinite(v) for v in values):
         raise ValueError("NONFINITE_FEATURE")
     return dict(zip(MOMENTUM_NAMES, values))
+
+
+STRUCTURE_NAMES = (
+    "structure_position20", "higher_high_fraction10", "lower_low_fraction10",
+    "higher_low_fraction10", "lower_high_fraction10", "structure_width20",
+    "structure_zero_range20",
+)
+
+
+def structure(opportunity):
+    """Prior 20 candle envelope and ten closed-candle transitions."""
+    h = validate_history(opportunity)
+    if len(h) < 21:
+        raise ValueError("INSUFFICIENT_STRUCTURE_HISTORY")
+    prior = h[-21:-1]
+    upper = max(c.high for c in prior)
+    lower = min(c.low for c in prior)
+    width = upper-lower
+    close = h[-1].close
+    pairs = tuple(zip(h[-11:-1],h[-10:]))
+    values = (
+        (close-lower)/width if width else 0.5,
+        sum(b.high>a.high for a,b in pairs)/10,
+        sum(b.low<a.low for a,b in pairs)/10,
+        sum(b.low>a.low for a,b in pairs)/10,
+        sum(b.high<a.high for a,b in pairs)/10,
+        width/close,
+        int(width==0),
+    )
+    if not all(isfinite(v) for v in values):
+        raise ValueError("NONFINITE_FEATURE")
+    return dict(zip(STRUCTURE_NAMES, values))
