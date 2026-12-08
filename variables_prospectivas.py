@@ -77,3 +77,37 @@ def volatility(opportunity):
     if not all(isfinite(v) for v in values):
         raise ValueError("NONFINITE_FEATURE")
     return dict(zip(VOLATILITY_NAMES, values))
+
+
+MOMENTUM_NAMES = (
+    "return1", "return5", "return10", "direction_balance5",
+    "efficiency10", "signed_acceleration5", "body_fraction_change5",
+)
+
+
+def momentum(opportunity):
+    """Fixed, closed-candle measurements, not directional trading rules."""
+    from statistics import fmean
+    h = validate_history(opportunity)
+    if len(h) < 11:
+        raise ValueError("INSUFFICIENT_MOMENTUM_HISTORY")
+    closes = [c.close for c in h[-11:]]
+    returns = [(b-a)/a for a,b in zip(closes,closes[1:])]
+    changes = [b-a for a,b in zip(closes,closes[1:])]
+    path = sum(abs(x) for x in changes)
+    def body_fraction(c):
+        span = c.high-c.low
+        return abs(c.close-c.open)/span if span else 0.0
+    values = (
+        returns[-1],
+        (closes[-1]-closes[-6])/closes[-6],
+        (closes[-1]-closes[0])/closes[0],
+        sum(1 if x>0 else -1 if x<0 else 0 for x in changes[-5:])/5,
+        (closes[-1]-closes[0])/path if path else 0.0,
+        fmean(returns[-5:])-fmean(returns[:5]),
+        fmean(body_fraction(c) for c in h[-5:])-
+        fmean(body_fraction(c) for c in h[-10:-5]),
+    )
+    if not all(isfinite(v) for v in values):
+        raise ValueError("NONFINITE_FEATURE")
+    return dict(zip(MOMENTUM_NAMES, values))
