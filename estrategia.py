@@ -2239,6 +2239,9 @@ def analizar_activo(
         candidatas_evaluadas
     )
 
+    # Identidad exacta de la seleccion y clave oficial para auditoria offline.
+    # No se modifica el orden ni la decision de ninguna candidata.
+    from motor_candidatos import clave_ranking_v3
     mejor_senal[
         "resumen_competencia_estrategias"
     ] = [
@@ -2322,6 +2325,8 @@ def analizar_activo(
                 "_ranking_estrategia_inicial",
                 0,
             ),
+            "seleccionada": candidata is mejor_senal,
+            "clave_ranking_v3": list(clave_ranking_v3(candidata)),
         }
 
         for candidata in candidatas_evaluadas
