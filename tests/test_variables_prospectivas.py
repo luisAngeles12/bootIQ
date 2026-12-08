@@ -1,6 +1,6 @@
 import unittest
 from motor_causal_prospectivo import Candle, Opportunity
-from variables_prospectivas import geometry, FEATURE_NAMES
+from variables_prospectivas import geometry, FEATURE_NAMES, volatility, VOLATILITY_NAMES
 
 
 class GeometryTests(unittest.TestCase):
@@ -87,6 +87,61 @@ class GeometryTests(unittest.TestCase):
     def test_wrong_opportunity_type(self):
         with self.assertRaisesRegex(ValueError,"INVALID_OPPORTUNITY"):
             geometry({})
+
+
+class VolatilityTests(unittest.TestCase):
+    t=1800000000
+
+    def opportunity(self, scale=1, expanded=False, flat=False, n=15):
+        candles=[]
+        for i in range(n):
+            span=0 if flat else (4 if expanded and i==n-1 else 2)
+            candles.append(Candle("A",self.t-60*(n-i),10*scale,10*scale,
+                                  (10+span/2)*scale,(10-span/2)*scale,1))
+        return Opportunity("A",self.t,tuple(candles))
+
+    def test_constant_range(self):
+        f=volatility(self.opportunity())
+        self.assertAlmostEqual(f["atr14_relative"],.2)
+        self.assertAlmostEqual(f["range_to_prior14"],1)
+        self.assertAlmostEqual(f["atr5_to_atr14"],1)
+        self.assertEqual(f["close_return_std14"],0)
+
+    def test_expansion_excludes_current_from_prior(self):
+        f=volatility(self.opportunity(expanded=True))
+        self.assertAlmostEqual(f["range_to_prior14"],2)
+        self.assertAlmostEqual(f["atr5_to_atr14"],2.4/(30/14))
+
+    def test_scale_invariance(self):
+        a=volatility(self.opportunity(expanded=True))
+        b=volatility(self.opportunity(scale=100,expanded=True))
+        for k in VOLATILITY_NAMES:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_zero_range(self):
+        f=volatility(self.opportunity(flat=True))
+        self.assertEqual(tuple(f.values()),(0,0,0,0,1,1))
+
+    def test_insufficient_history(self):
+        with self.assertRaisesRegex(ValueError,"INSUFFICIENT_VOLATILITY_HISTORY"):
+            volatility(self.opportunity(n=14))
+
+    def test_true_range_includes_price_jump(self):
+        o=self.opportunity(flat=True)
+        h=o.history[:-1]+(Candle("A",self.t-60,12,12,12,12,1),)
+        f=volatility(Opportunity("A",self.t,h))
+        self.assertAlmostEqual(f["atr14_relative"],2/14/12)
+        self.assertEqual(f["prior_range_zero"],1)
+        self.assertEqual(f["atr14_zero"],0)
+        self.assertGreater(f["close_return_std14"],0)
+
+    def test_future_rejected(self):
+        o=self.opportunity()
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            volatility(Opportunity("A",self.t-60,o.history))
+
+    def test_schema(self):
+        self.assertEqual(tuple(volatility(self.opportunity())),VOLATILITY_NAMES)
 
 
 if __name__=="__main__":
