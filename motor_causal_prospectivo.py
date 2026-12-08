@@ -76,7 +76,8 @@ def replay(candles, predictor, *, start, end, warmup=30):
     matured=[]
     for t,batch in sorted(batches.items()):
         # Results closing at t are not available to the predictor at t.
-        matured.extend(r for r in resolved if r.maturity_ts<t and r.maturity_ts>=t-60)
+        while len(matured)<len(resolved) and resolved[len(matured)].maturity_ts<t:
+            matured.append(resolved[len(matured)])
         for asset,c in sorted(batch.items()):
             h=history[asset]
             if h and h[-1].opened+60!=c.opened:
