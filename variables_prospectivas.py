@@ -42,3 +42,38 @@ def geometry(opportunity):
     if not all(isfinite(v) for v in values):
         raise ValueError("NONFINITE_FEATURE")
     return dict(zip(FEATURE_NAMES, values))
+
+
+VOLATILITY_NAMES = (
+    "atr14_relative", "range_to_prior14", "atr5_to_atr14",
+    "close_return_std14", "prior_range_zero", "atr14_zero",
+)
+
+
+def volatility(opportunity):
+    """Fixed windows; prior range reference excludes the current candle."""
+    from statistics import fmean, pstdev
+    h = validate_history(opportunity)
+    if len(h) < 15:
+        raise ValueError("INSUFFICIENT_VOLATILITY_HISTORY")
+    current = h[-1]
+    true_ranges = [
+        max(c.high-c.low, abs(c.high-p.close), abs(c.low-p.close))
+        for p,c in zip(h[-15:-1],h[-14:])
+    ]
+    atr14 = fmean(true_ranges)
+    atr5 = fmean(true_ranges[-5:])
+    prior_range = fmean(c.high-c.low for c in h[-15:-1])
+    returns = [(c.close-p.close)/p.close
+               for p,c in zip(h[-15:-1],h[-14:])]
+    values = (
+        atr14/current.close,
+        (current.high-current.low)/prior_range if prior_range else 0.0,
+        atr5/atr14 if atr14 else 0.0,
+        pstdev(returns),
+        int(prior_range == 0),
+        int(atr14 == 0),
+    )
+    if not all(isfinite(v) for v in values):
+        raise ValueError("NONFINITE_FEATURE")
+    return dict(zip(VOLATILITY_NAMES, values))
