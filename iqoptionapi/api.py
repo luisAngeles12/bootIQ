@@ -882,6 +882,7 @@ class IQOptionAPI(object):  # pylint: disable=too-many-instance-attributes
 
             app.on_open = on_open
             success = False
+            started = False
             websocket.setdefaulttimeout(transport_timeout)
             try:
                 self.websocket_thread = threading.Thread(
@@ -894,6 +895,7 @@ class IQOptionAPI(object):  # pylint: disable=too-many-instance-attributes
                 )
                 self.websocket_thread.daemon = True
                 self.websocket_thread.start()
+                started = True
                 deadline = time.monotonic() + limit
                 while time.monotonic() < deadline:
                     with callback_lock:
@@ -918,10 +920,8 @@ class IQOptionAPI(object):  # pylint: disable=too-many-instance-attributes
                     if not success:
                         cancelled.set()
                 websocket.setdefaulttimeout(original)
-                if not success:
-                    thread = getattr(self, "websocket_thread", None)
-                    if thread is not None and thread.ident is not None:
-                        self.close(timeout=1.0)
+                if not success and started:
+                    self.close(timeout=1.0)
 
     # @tokensms.setter
     def setTokenSMS(self, response):
