@@ -213,5 +213,83 @@ class MomentumTests(unittest.TestCase):
         self.assertEqual(tuple(momentum(self.opportunity([10]*11))),MOMENTUM_NAMES)
 
 
+class StructureTests(unittest.TestCase):
+    t=1800000000
+
+    def opportunity(self, closes, scale=1, flat=False):
+        return Opportunity("A",self.t,tuple(
+            Candle("A",self.t-60*(len(closes)-i),v*scale,v*scale,
+                   (v+(0 if flat else 1))*scale,(v-(0 if flat else 1))*scale,1)
+            for i,v in enumerate(closes)))
+
+    def test_rising(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity(list(range(10,31))))
+        self.assertEqual(f["higher_high_fraction10"],1)
+        self.assertEqual(f["higher_low_fraction10"],1)
+        self.assertEqual(f["lower_low_fraction10"],0)
+        self.assertEqual(f["lower_high_fraction10"],0)
+        self.assertAlmostEqual(f["structure_position20"],1)
+        self.assertAlmostEqual(f["structure_width20"],21/30)
+
+    def test_falling(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity(list(range(30,9,-1))))
+        self.assertEqual(f["lower_high_fraction10"],1)
+        self.assertEqual(f["lower_low_fraction10"],1)
+        self.assertEqual(f["higher_high_fraction10"],0)
+        self.assertEqual(f["higher_low_fraction10"],0)
+        self.assertEqual(f["structure_position20"],0)
+
+    def test_constant_envelope(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity([10]*21))
+        self.assertEqual(f["structure_position20"],.5)
+        self.assertEqual(f["structure_zero_range20"],0)
+        self.assertEqual(f["higher_high_fraction10"],0)
+        self.assertEqual(f["lower_low_fraction10"],0)
+
+    def test_zero_range(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity([10]*21,flat=True))
+        self.assertEqual(f["structure_zero_range20"],1)
+        self.assertEqual(f["structure_width20"],0)
+        self.assertEqual(f["structure_position20"],.5)
+
+    def test_prior_envelope_excludes_current(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity([10]*20+[15]))
+        self.assertEqual(f["structure_position20"],3)
+        self.assertAlmostEqual(f["structure_width20"],2/15)
+        self.assertEqual(f["higher_high_fraction10"],.1)
+
+    def test_break_below_prior_envelope(self):
+        from variables_prospectivas import structure
+        f=structure(self.opportunity([10]*20+[5]))
+        self.assertEqual(f["structure_position20"],-2)
+
+    def test_scale_invariance(self):
+        from variables_prospectivas import structure
+        a=structure(self.opportunity(list(range(10,31))))
+        b=structure(self.opportunity(list(range(10,31)),scale=100))
+        for k in a:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_short_history(self):
+        from variables_prospectivas import structure
+        with self.assertRaisesRegex(ValueError,"INSUFFICIENT_STRUCTURE_HISTORY"):
+            structure(self.opportunity([10]*20))
+
+    def test_future_rejected(self):
+        from variables_prospectivas import structure
+        o=self.opportunity([10]*21)
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            structure(Opportunity("A",self.t-60,o.history))
+
+    def test_schema(self):
+        from variables_prospectivas import structure, STRUCTURE_NAMES
+        self.assertEqual(tuple(structure(self.opportunity([10]*21))),STRUCTURE_NAMES)
+
+
 if __name__=="__main__":
     unittest.main()
