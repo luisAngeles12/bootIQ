@@ -144,5 +144,74 @@ class VolatilityTests(unittest.TestCase):
         self.assertEqual(tuple(volatility(self.opportunity())),VOLATILITY_NAMES)
 
 
+class MomentumTests(unittest.TestCase):
+    t=1800000000
+
+    def opportunity(self, closes, scale=1):
+        return Opportunity("A",self.t,tuple(
+            Candle("A",self.t-60*(len(closes)-i),v*scale,v*scale,
+                   (v+1)*scale,(v-1)*scale,1)
+            for i,v in enumerate(closes)))
+
+    def test_rising(self):
+        from variables_prospectivas import momentum
+        f=momentum(self.opportunity(list(range(10,21))))
+        self.assertAlmostEqual(f["return1"],1/19)
+        self.assertAlmostEqual(f["return5"],5/15)
+        self.assertAlmostEqual(f["return10"],1)
+        self.assertEqual(f["direction_balance5"],1)
+        self.assertEqual(f["efficiency10"],1)
+
+    def test_falling(self):
+        from variables_prospectivas import momentum
+        f=momentum(self.opportunity(list(range(20,9,-1))))
+        self.assertEqual(f["direction_balance5"],-1)
+        self.assertEqual(f["efficiency10"],-1)
+        self.assertAlmostEqual(f["return10"],-.5)
+
+    def test_flat(self):
+        from variables_prospectivas import momentum
+        self.assertTrue(all(v==0 for v in momentum(self.opportunity([10]*11)).values()))
+
+    def test_oscillating(self):
+        from variables_prospectivas import momentum
+        f=momentum(self.opportunity([10,12]*5+[10]))
+        self.assertEqual(f["efficiency10"],0)
+        self.assertEqual(f["return10"],0)
+
+    def test_acceleration(self):
+        from variables_prospectivas import momentum
+        f=momentum(self.opportunity([10]*6+[11,12,13,14,15]))
+        self.assertGreater(f["signed_acceleration5"],0)
+
+    def test_body_change(self):
+        from variables_prospectivas import momentum
+        o=self.opportunity([10]*11)
+        h=o.history[:-5]+tuple(Candle("A",c.opened,9,10,11,9,1) for c in o.history[-5:])
+        self.assertAlmostEqual(momentum(Opportunity("A",self.t,h))["body_fraction_change5"],.5)
+
+    def test_scale(self):
+        from variables_prospectivas import momentum
+        a=momentum(self.opportunity(list(range(10,21))))
+        b=momentum(self.opportunity(list(range(10,21)),100))
+        for k in a:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_short_history(self):
+        from variables_prospectivas import momentum
+        with self.assertRaisesRegex(ValueError,"INSUFFICIENT_MOMENTUM_HISTORY"):
+            momentum(self.opportunity([10]*10))
+
+    def test_future(self):
+        from variables_prospectivas import momentum
+        o=self.opportunity([10]*11)
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            momentum(Opportunity("A",self.t-60,o.history))
+
+    def test_schema(self):
+        from variables_prospectivas import momentum, MOMENTUM_NAMES
+        self.assertEqual(tuple(momentum(self.opportunity([10]*11))),MOMENTUM_NAMES)
+
+
 if __name__=="__main__":
     unittest.main()
