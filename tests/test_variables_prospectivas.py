@@ -1,0 +1,93 @@
+import unittest
+from motor_causal_prospectivo import Candle, Opportunity
+from variables_prospectivas import geometry, FEATURE_NAMES
+
+
+class GeometryTests(unittest.TestCase):
+    t = 1800000000
+
+    def candle(self, o=12, c=16, h=20, l=10, asset="A", offset=60):
+        return Candle(asset,self.t-offset,o,c,h,l,1)
+
+    def features(self, candle):
+        return geometry(Opportunity("A",self.t,(candle,)))
+
+    def test_bullish(self):
+        f=self.features(self.candle())
+        for k,v in dict(body_fraction=.4,upper_wick_fraction=.4,
+                        lower_wick_fraction=.2,close_position=.6,
+                        body_direction=1,relative_range=10/12,zero_range=0).items():
+            self.assertAlmostEqual(f[k],v)
+
+    def test_bearish(self):
+        f=self.features(self.candle(o=16,c=12))
+        self.assertEqual(f["body_direction"],-1)
+        self.assertAlmostEqual(f["close_position"],.2)
+        self.assertAlmostEqual(f["body_fraction"],.4)
+
+    def test_doji(self):
+        f=self.features(self.candle(o=15,c=15))
+        self.assertEqual(f["body_direction"],0)
+        self.assertEqual(f["body_fraction"],0)
+        self.assertEqual(f["zero_range"],0)
+
+    def test_zero_range(self):
+        f=self.features(self.candle(o=10,c=10,h=10,l=10))
+        self.assertEqual(tuple(f.values()),(0,0,0,.5,0,0,1))
+
+    def test_scale_invariance(self):
+        a=self.features(self.candle())
+        b=self.features(self.candle(o=120,c=160,h=200,l=100))
+        for k in FEATURE_NAMES:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_partition_of_range(self):
+        for c in (12,16,20,10):
+            f=self.features(self.candle(c=c))
+            self.assertAlmostEqual(sum(f[k] for k in FEATURE_NAMES[:3]),1)
+
+    def test_schema(self):
+        self.assertEqual(tuple(self.features(self.candle())),FEATURE_NAMES)
+
+    def test_prior_history_does_not_change_geometry(self):
+        last=self.candle()
+        a=geometry(Opportunity("A",self.t,(self.candle(offset=120),last)))
+        b=geometry(Opportunity("A",self.t,(self.candle(o=11,c=19,offset=120),last)))
+        self.assertEqual(a,b)
+
+    def test_future_rejected(self):
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            self.features(self.candle(offset=0))
+
+    def test_gap_rejected(self):
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            geometry(Opportunity("A",self.t,(self.candle(offset=180),self.candle())))
+
+    def test_wrong_asset(self):
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            self.features(self.candle(asset="B"))
+
+    def test_duplicate_rejected(self):
+        c=self.candle()
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            geometry(Opportunity("A",self.t,(c,c)))
+
+    def test_empty_history(self):
+        with self.assertRaisesRegex(ValueError,"INVALID_HISTORY"):
+            geometry(Opportunity("A",self.t,()))
+
+    def test_mutable_history_rejected(self):
+        with self.assertRaisesRegex(ValueError,"INVALID_HISTORY"):
+            geometry(Opportunity("A",self.t,[self.candle()]))
+
+    def test_unaligned_time(self):
+        with self.assertRaisesRegex(ValueError,"INVALID_HISTORY"):
+            geometry(Opportunity("A",self.t+1,(self.candle(),)))
+
+    def test_wrong_opportunity_type(self):
+        with self.assertRaisesRegex(ValueError,"INVALID_OPPORTUNITY"):
+            geometry({})
+
+
+if __name__=="__main__":
+    unittest.main()
