@@ -4,7 +4,8 @@ import csv
 import hashlib
 import json
 import math
-import re
+import tempfile
+import os
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -29,7 +30,7 @@ def firma(row):
 
 def inventario(folder, activo):
     seen = {}
-    for path in sorted(Path(folder).glob(activo+"_*.csv")):
+    for path in sorted(Path(folder).glob("capture_*/"+activo+"_*.csv")):
         with path.open(encoding="utf-8-sig",newline="") as f:
             local = set()
             for row in csv.DictReader(f):
@@ -80,38 +81,82 @@ def recuperar(iq, activo, inicio, fin):
     raise RuntimeError("INCOMPLETE_PAGINATION")
 
 
+def verificar_capturas(folder):
+    folder = Path(folder)
+    if list(folder.glob("*.csv")):
+        raise ValueError("UNMANIFESTED_LEGACY_CAPTURE")
+    for batch in sorted(folder.glob("capture_*")):
+        if not batch.is_dir():
+            raise ValueError("INVALID_CAPTURE_DIRECTORY")
+        manifest = json.loads((batch/"manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("mode") != "PRACTICE" or manifest.get("boundary") != FRONTERA or manifest.get("authorizes_trades") is not False or manifest.get("authorizes_learning") is not False:
+            raise ValueError("INVALID_MANIFEST")
+        expected = {}
+        for item in manifest["assets"]:
+            name = item["file"]
+            if name:
+                if Path(name).name != name or name in expected:
+                    raise ValueError("INVALID_MANIFEST_FILE")
+                expected[name] = item["sha256"]
+        actual = {p.name for p in batch.glob("*.csv")}
+        if actual != set(expected):
+            raise ValueError("CAPTURE_FILE_SET_MISMATCH")
+        for name, digest in expected.items():
+            if sha(batch/name) != digest:
+                raise ValueError("CAPTURE_HASH_MISMATCH")
+
+
 def recopilar(iq, folder, inicio, fin, activos=ACTIVOS):
     if iq.get_balance_mode() != "PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
+    activos = tuple(activos)
+    if not activos or len(set(activos)) != len(activos) or any(a not in ACTIVOS for a in activos):
+        raise ValueError("INVALID_ASSETS")
+    if inicio < FRONTERA or inicio % 60 or fin % 60 or not 0 < fin-inicio <= 7*86400:
+        raise ValueError("INVALID_INTERVAL")
     server = float(iq.get_server_timestamp())
     if not math.isfinite(server) or fin > int(server)//60*60:
         raise ValueError("UNCLOSED_INTERVAL")
     folder = Path(folder)
     folder.mkdir(parents=True,exist_ok=True)
-    report = []
-    for activo in activos:
-        if activo not in ACTIVOS:
-            raise ValueError("INVALID_ASSET")
-        seen = inventario(folder,activo)
-        rows = recuperar(iq,activo,inicio,fin)
-        for row in rows:
-            t = row["from"]
-            if t in seen and firma(row) != seen[t]:
-                raise ValueError("CONFLICT_WITH_PREVIOUS_CAPTURE")
-        fresh = [r for r in rows if r["from"] not in seen]
-        path = guardar_dataset(fresh,folder,"turbo") if fresh else None
-        report.append({"activo":activo,"received":len(rows),"new":len(fresh),
-                       "duplicates":len(rows)-len(fresh),"missing_minutes":(fin-inicio)//60-len(rows),
-                       "max_run":longitud_maxima_racha(rows,60),
-                       "file":path.name if path else None,"sha256":sha(path) if path else None})
-    manifest = {"research_only":True,"mode":"PRACTICE","boundary":FRONTERA,
-                "start":inicio,"end_exclusive":fin,"assets":report,
-                "created_utc":datetime.now(timezone.utc).isoformat(),
-                "authorizes_trades":False,"authorizes_learning":False}
-    name = folder / ("capture_"+str(inicio)+"_"+str(fin)+"_"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")+".json")
-    with name.open("x",encoding="utf-8") as f:
-        json.dump(manifest,f,indent=2,allow_nan=False)
-    return manifest
+    # Exclusive lock prevents concurrent collectors from racing the inventory.
+    lock = folder/".capture.lock"
+    with lock.open("x",encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    try:
+        verificar_capturas(folder)
+        with tempfile.TemporaryDirectory(prefix=".staging_",dir=folder) as temp:
+            stage = Path(temp)/"batch"
+            stage.mkdir()
+            report = []
+            for activo in activos:
+                seen = inventario(folder,activo)
+                rows = recuperar(iq,activo,inicio,fin)
+                for row in rows:
+                    t = row["from"]
+                    if t in seen and firma(row) != seen[t]:
+                        raise ValueError("CONFLICT_WITH_PREVIOUS_CAPTURE")
+                fresh = [r for r in rows if r["from"] not in seen]
+                path = guardar_dataset(fresh,stage,"turbo") if fresh else None
+                report.append({"activo":activo,"received":len(rows),"new":len(fresh),
+                               "duplicates":len(rows)-len(fresh),"missing_minutes":(fin-inicio)//60-len(rows),
+                               "max_run":longitud_maxima_racha(rows,60),
+                               "file":path.name if path else None,"sha256":sha(path) if path else None})
+            manifest = {"research_only":True,"mode":"PRACTICE","boundary":FRONTERA,
+                        "start":inicio,"end_exclusive":fin,"assets":report,
+                        "created_utc":datetime.now(timezone.utc).isoformat(),
+                        "authorizes_trades":False,"authorizes_learning":False}
+            with (stage/"manifest.json").open("x",encoding="utf-8") as f:
+                json.dump(manifest,f,indent=2,allow_nan=False)
+                f.flush()
+                os.fsync(f.fileno())
+            name = folder / ("capture_"+str(inicio)+"_"+str(fin)+"_"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f"))
+            if name.exists():
+                raise FileExistsError("CAPTURE_ALREADY_EXISTS")
+            stage.rename(name)
+            return manifest
+    finally:
+        lock.unlink()
 
 
 def main():
