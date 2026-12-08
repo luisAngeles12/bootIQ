@@ -371,5 +371,56 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(tuple(levels(self.opportunity())),LEVEL_NAMES)
 
 
+class ExtractTests(unittest.TestCase):
+    def test_schema(self):
+        from variables_prospectivas import extract, ALL_FEATURE_NAMES
+        f=extract(LevelTests().opportunity())
+        self.assertEqual(tuple(f),ALL_FEATURE_NAMES)
+        self.assertEqual(len(f),40)
+
+    def test_interactions(self):
+        from variables_prospectivas import extract
+        o=LevelTests().opportunity()
+        h=o.history[:-1]+(Candle("A",o.signal_ts-60,9,10,12,8,1),)
+        f=extract(Opportunity("A",o.signal_ts,h))
+        self.assertAlmostEqual(f["signed_body_expansion"],.25*4/(30/14))
+        self.assertAlmostEqual(f["support_proximity_lower_wick"],.25/(1+f["support_distance_atr14"]))
+        self.assertAlmostEqual(f["resistance_proximity_upper_wick"],.5/(1+f["resistance_distance_atr14"]))
+
+    def test_missing_levels(self):
+        from variables_prospectivas import extract
+        f=extract(LevelTests().opportunity(pivots=False))
+        self.assertEqual(f["support_proximity_lower_wick"],0)
+        self.assertEqual(f["resistance_proximity_upper_wick"],0)
+
+    def test_zero_range(self):
+        from variables_prospectivas import extract, INTERACTION_NAMES
+        f=extract(LevelTests().opportunity(pivots=False,flat=True))
+        self.assertTrue(all(f[k]==0 for k in INTERACTION_NAMES))
+
+    def test_scale_invariance(self):
+        from variables_prospectivas import extract
+        a=extract(LevelTests().opportunity())
+        b=extract(LevelTests().opportunity(scale=100))
+        for k in a:
+            self.assertAlmostEqual(a[k],b[k])
+
+    def test_future_rejected(self):
+        from variables_prospectivas import extract
+        o=LevelTests().opportunity()
+        with self.assertRaisesRegex(ValueError,"NONCAUSAL"):
+            extract(Opportunity(o.asset,o.signal_ts-60,o.history))
+
+    def test_short_history(self):
+        from variables_prospectivas import extract
+        with self.assertRaisesRegex(ValueError,"INSUFFICIENT_LEVEL_HISTORY"):
+            extract(LevelTests().opportunity(n=29))
+
+    def test_repeatability(self):
+        from variables_prospectivas import extract
+        o=LevelTests().opportunity()
+        self.assertEqual(extract(o),extract(o))
+
+
 if __name__=="__main__":
     unittest.main()
