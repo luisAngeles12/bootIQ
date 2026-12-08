@@ -143,3 +143,52 @@ def structure(opportunity):
     if not all(isfinite(v) for v in values):
         raise ValueError("NONFINITE_FEATURE")
     return dict(zip(STRUCTURE_NAMES, values))
+
+
+LEVEL_NAMES = (
+    "support_distance_atr14", "resistance_distance_atr14",
+    "support_available", "resistance_available",
+    "support_age_minutes", "resistance_age_minutes",
+    "level_atr_zero",
+)
+
+
+def levels(opportunity):
+    """Nearest confirmed historical pivots on either side of current close.
+
+    Strict two-neighbor pivots, confirmed using only the prior 29 candles.
+    Current candle excluded from pivot detection and ATR reference.
+    Missing distances and ages use zero with explicit availability flags.
+    These are research proxies, not production support/resistance levels.
+    """
+    from statistics import fmean
+    h = validate_history(opportunity)
+    if len(h) < 30:
+        raise ValueError("INSUFFICIENT_LEVEL_HISTORY")
+    prior = h[-30:-1]
+    close = h[-1].close
+    atr = fmean(max(c.high-c.low, abs(c.high-p.close), abs(c.low-p.close))
+                for p,c in zip(prior[-15:-1],prior[-14:]))
+    supports = []
+    resistances = []
+    for i in range(2,len(prior)-2):
+        c = prior[i]
+        neighbors = prior[i-2:i]+prior[i+1:i+3]
+        if c.low <= close and all(c.low < x.low for x in neighbors):
+            supports.append(c)
+        if c.high >= close and all(c.high > x.high for x in neighbors):
+            resistances.append(c)
+    s = max(supports,key=lambda c:(c.low,c.opened),default=None)
+    r = min(resistances,key=lambda c:(c.high,-c.opened),default=None)
+    values = (
+        (close-s.low)/atr if s is not None and atr else 0.0,
+        (r.high-close)/atr if r is not None and atr else 0.0,
+        int(s is not None),
+        int(r is not None),
+        (opportunity.signal_ts-s.opened-60)/60 if s is not None else 0.0,
+        (opportunity.signal_ts-r.opened-60)/60 if r is not None else 0.0,
+        int(atr==0),
+    )
+    if not all(isfinite(v) for v in values):
+        raise ValueError("NONFINITE_FEATURE")
+    return dict(zip(LEVEL_NAMES, values))
