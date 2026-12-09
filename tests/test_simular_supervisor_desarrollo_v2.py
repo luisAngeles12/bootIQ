@@ -18,6 +18,17 @@ class Tests(unittest.TestCase):
         r=simulate(self.plan,0,self.start,[(900,"ACCEPTED")])
         self.assertEqual(r["status"],"STOP_SIMULATED_DEADLINE")
 
+    def test_reserve_exceeded(self):
+        r=simulate(self.plan,0,self.start,[(841,"ACCEPTED")])
+        self.assertEqual(r["status"],"STOP_SIMULATED_RESERVE")
+        self.assertEqual(r["now_ns"],self.start+840*NS)
+        self.assertEqual(r["history"],[])
+
+    def test_exact_budget(self):
+        r=simulate(self.plan,0,self.start,[(840,"ACCEPTED")])
+        self.assertEqual(r["status"],"ALREADY_ACCEPTED")
+        self.assertEqual(r["now_ns"],self.start+840*NS)
+
     def test_retry_limit(self):
         r=simulate(self.plan,0,self.start,[(20,"RETRY_CONNECTION_LOST")]*3)
         self.assertEqual(r["status"],"RETRY_LIMIT")
