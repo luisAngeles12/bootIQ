@@ -8,6 +8,7 @@ from pathlib import Path
 from recopilar_velas_prospectivas import ACTIVOS
 from telemetria_intravela_v2 import Timing
 from monitor_intravela_v2 import Monitor
+from recursos_disco_intravela_v2 import DiskBudget,DiskLimit
 
 class Receiver:
     def __init__(self,writer,ids,capacity=4096):
@@ -74,6 +75,8 @@ class Receiver:
                     self.writer.append(row)
                     self.timing.observe("writer_append",begin,time.perf_counter_ns(),seq)
                     self.written+=1
+        except DiskLimit as exc:
+            self.fail(str(exc))
         except BaseException as exc:
             self.fail("CONSUMER_"+type(exc).__name__)
 
@@ -95,7 +98,7 @@ class Receiver:
                     timing=self.timing.report(),
                     authorizes_trades=False,authorizes_learning=False)
 
-def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
+def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_budget=None):
     if type(seconds) is not int or not 10<=seconds<=900 or iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_CAPTURE_REQUIRED")
     codes=iq.get_all_ACTIVES_OPCODE()
@@ -119,7 +122,8 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
     check()
     if type(capacity) is not int or capacity<1:
         raise ValueError("INVALID_QUEUE_CAPACITY")
-    receiver=Receiver(SegmentWriter(root,session,compression_level=compression_level),ids,capacity)
+    receiver=Receiver(SegmentWriter(root,session,compression_level=compression_level,
+                                    disk_budget=disk_budget),ids,capacity)
     def observe(*args):
         raw=args[-1]
         start=time.perf_counter_ns()
