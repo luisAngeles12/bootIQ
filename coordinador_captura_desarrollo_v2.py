@@ -45,24 +45,31 @@ class Coordinator:
         position, index = self.plan.position(now_ns)
         with CaptureLock(self.lock):
             j = Journal(self.root, self.plan)
-            summary = self.reconcile(j, now_ns)
-            blocks = j.data["blocks"]
-            if blocks and blocks[-1]["state"] in ("RUNNING", "FAILED"):
-                return dict(status="STOP_UNRESOLVED_OR_FAILED", summary=summary)
-            if position == "BEFORE":
-                return dict(status="BEFORE", summary=summary)
-            next_index = len(blocks)
-            stop = self.plan.count if position == "AFTER" else index
-            if next_index > stop and position != "AFTER":
-                return dict(status="BLOCK_ALREADY_RECORDED", summary=summary)
-            while next_index < stop:
-                j.miss(next_index, now_ns)
-                next_index += 1
-            if position == "AFTER":
-                return dict(status="HORIZON_ENDED", summary=summary)
-            resources = preflight(self.root, self.plan, usage=usage)
-            # Admission is descriptive: do not mark RUNNING or start a producer.
-            return dict(status="OFFLINE_ADMISSION_ONLY", index=index,
-                        bounds=self.plan.bounds(index), resources=resources,
-                        summary=summary, authorizes_trades=False,
-                        authorizes_learning=False, evaluation_sealed=True)
+            return self._step_locked(j, now_ns, usage=usage)
+
+    def _step_locked(self, j, now_ns, *, usage=shutil.disk_usage):
+        """Internal admission; caller holds the coordinator root lock."""
+        if j.root.resolve() != self.root or j.plan != self.plan:
+            raise ValueError("JOURNAL_COORDINATOR_MISMATCH")
+        position, index = self.plan.position(now_ns)
+        summary = self.reconcile(j, now_ns)
+        blocks = j.data["blocks"]
+        if blocks and blocks[-1]["state"] in ("RUNNING", "FAILED"):
+            return dict(status="STOP_UNRESOLVED_OR_FAILED", summary=summary)
+        if position == "BEFORE":
+            return dict(status="BEFORE", summary=summary)
+        next_index = len(blocks)
+        stop = self.plan.count if position == "AFTER" else index
+        if next_index > stop and position != "AFTER":
+            return dict(status="BLOCK_ALREADY_RECORDED", summary=summary)
+        while next_index < stop:
+            j.miss(next_index, now_ns)
+            next_index += 1
+        if position == "AFTER":
+            return dict(status="HORIZON_ENDED", summary=summary)
+        resources = preflight(self.root, self.plan, usage=usage)
+        # Admission is descriptive: do not mark RUNNING or start a producer.
+        return dict(status="OFFLINE_ADMISSION_ONLY", index=index,
+                    bounds=self.plan.bounds(index), resources=resources,
+                    summary=summary, authorizes_trades=False,
+                    authorizes_learning=False, evaluation_sealed=True)
