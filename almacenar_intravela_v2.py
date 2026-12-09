@@ -1,4 +1,5 @@
 """Offline storage for annotated development V2 records. Single writer per session."""
+import gzip
 import hashlib
 import json
 import os
@@ -6,6 +7,40 @@ import re
 from pathlib import Path
 from esquema_intravela_v2 import encode, VERSION
 from normalizar_intravela_v2 import Annotator
+
+def file_digest(path):
+    h=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def open_segment(path,mode="rb"):
+    path=Path(path)
+    return gzip.open(path,mode,**({"encoding":"utf-8"} if mode=="rt" else {})) if path.suffix==".gz" else path.open(mode,**({"encoding":"utf-8"} if mode=="rt" else {}))
+
+def compress_sealed(raw,dest,size,sha,level):
+    tmp=dest.with_name(dest.name+".part")
+    with raw.open("rb") as src,tmp.open("xb") as out:
+        with gzip.GzipFile(filename="",fileobj=out,mode="wb",compresslevel=level,mtime=0) as gz:
+            for chunk in iter(lambda:src.read(1024*1024),b""):
+                gz.write(chunk)
+        out.flush()
+        os.fsync(out.fileno())
+    h=hashlib.sha256()
+    n=0
+    with gzip.open(tmp,"rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            n+=len(chunk)
+            if n>size:
+                raise ValueError("COMPRESSED_EXPANSION_LIMIT")
+            h.update(chunk)
+    if n!=size or h.hexdigest()!=sha:
+        raise ValueError("COMPRESSED_READBACK_MISMATCH")
+    meta=dict(stored_bytes=tmp.stat().st_size,stored_sha256=file_digest(tmp))
+    os.replace(tmp,dest)
+    raw.unlink()
+    return meta
 
 def atomic_json(path, value):
     temp=path.with_suffix(".tmp")
@@ -16,11 +51,14 @@ def atomic_json(path, value):
     os.replace(temp,path)
 
 class SegmentWriter:
-    def __init__(self,root,session,*,max_records=10000,max_bytes=16*1024*1024,capacity=100000):
+    def __init__(self,root,session,*,max_records=10000,max_bytes=16*1024*1024,capacity=100000,compression_level=None):
         if not isinstance(session,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",session):
             raise ValueError("INVALID_SESSION_NAME")
         if any(type(v) is not int or v<1 for v in (max_records,max_bytes,capacity)):
             raise ValueError("INVALID_STORAGE_LIMIT")
+        if compression_level is not None and (type(compression_level) is not int or not 1<=compression_level<=9):
+            raise ValueError("INVALID_COMPRESSION_LEVEL")
+        self.compression_level=compression_level
         self.annotator=Annotator(session,capacity)
         self.path=Path(root)/session
         self.path.mkdir(parents=True,exist_ok=False)
@@ -37,11 +75,14 @@ class SegmentWriter:
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
 
     def manifest(self,state):
-        return dict(schema=VERSION,status="DEVELOPMENT_ONLY",capture_state=state,
+        report=dict(schema=VERSION,status="DEVELOPMENT_ONLY",capture_state=state,
                     session=self.session,max_records=self.max_records,max_bytes=self.max_bytes,
                     segments=list(self.segments),records=self.total,
                     annotation=self.annotator.report(),evaluation_sealed=True,
                     authorizes_trades=False,authorizes_learning=False)
+        if self.compression_level is not None:
+            report.update(compression="gzip",compression_level=self.compression_level)
+        return report
 
     def _open(self):
         self.name=f"segment_{len(self.segments)+1:06d}.jsonl"
@@ -57,10 +98,16 @@ class SegmentWriter:
         os.fsync(self.file.fileno())
         self.file.close()
         self.file=None
-        os.replace(self.path/(self.name+".part"),self.path/self.name)
-        self.segments.append(dict(file=self.name,records=self.count,bytes=self.bytes,
-                                  first_sequence=self.first,last_sequence=self.last,
-                                  sha256=self.hash.hexdigest()))
+        raw=self.path/(self.name+".part")
+        entry=dict(file=self.name,records=self.count,bytes=self.bytes,
+                   first_sequence=self.first,last_sequence=self.last,sha256=self.hash.hexdigest())
+        if self.compression_level is None:
+            os.replace(raw,self.path/self.name)
+        else:
+            entry["file"]+=".gz"
+            entry.update(compress_sealed(raw,self.path/entry["file"],self.bytes,
+                                         entry["sha256"],self.compression_level))
+        self.segments.append(entry)
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
 
     def append(self,row):
@@ -115,7 +162,12 @@ def verify(path):
         or m["evaluation_sealed"] is not True or m["session"]!=path.name):
         raise ValueError("INVALID_OR_INCOMPLETE_MANIFEST")
     segments=m["segments"]
-    names=[f"segment_{i+1:06d}.jsonl" for i in range(len(segments))]
+    compression=m.get("compression")
+    if compression not in (None,"gzip") or (compression=="gzip" and
+        (type(m.get("compression_level")) is not int or not 1<=m["compression_level"]<=9)):
+        raise ValueError("INVALID_COMPRESSION_MANIFEST")
+    suffix=".jsonl.gz" if compression=="gzip" else ".jsonl"
+    names=[f"segment_{i+1:06d}"+suffix for i in range(len(segments))]
     if [s["file"] for s in segments]!=names or {p.name for p in path.iterdir()}!=set(names+["manifest.json"]):
         raise ValueError("SEGMENT_SET_MISMATCH")
     a=Annotator(m["session"],m["annotation"]["capacity"])
@@ -124,10 +176,18 @@ def verify(path):
         h=hashlib.sha256()
         count=size=0
         first=last=None
-        with (path/s["file"]).open("rb") as f:
-            for line in f:
+        p=path/s["file"]
+        if compression=="gzip" and (p.stat().st_size!=s["stored_bytes"] or file_digest(p)!=s["stored_sha256"]):
+            raise ValueError("COMPRESSED_STORAGE_MISMATCH")
+        with open_segment(p) as f:
+            while True:
+                line=f.readline(min(m["max_bytes"],s["bytes"]-size)+1)
+                if not line:
+                    break
                 h.update(line)
                 size+=len(line)
+                if size>s["bytes"] or len(line)>m["max_bytes"]:
+                    raise ValueError("SEGMENT_EXPANSION_LIMIT")
                 r=json.loads(line)
                 if encode(r)!=line:
                     raise ValueError("NONCANONICAL_RECORD")
