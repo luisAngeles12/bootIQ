@@ -6,6 +6,7 @@ from plan_captura_desarrollo_v2 import Plan
 from registro_captura_desarrollo_v2 import Journal
 from manifiesto_captura_desarrollo_v2 import inspect_session, aggregate
 from recursos_captura_desarrollo_v2 import preflight, inventory
+from integrar_evidencia_desarrollo_v2 import EvidenceRegistry
 
 class Coordinator:
     """One transition per call, under a cooperative root lock.
@@ -18,15 +19,23 @@ class Coordinator:
         self.plan = Plan() if plan is None else plan
         self.lock = self.root.with_name(self.root.name + ".coordinator.lock")
 
-    def reconcile(self, journal):
+    def reconcile(self, journal, now_ns):
         evidence = []
         for block in journal.data["blocks"]:
             if block["state"] != "COMPLETE":
                 continue
             index = block["index"]
             saved = block["evidence"]
-            path = self.root / ("block_%04d" % index) / saved["session"]
-            current = inspect_session(path, self.plan, index)
+            if "supervisor" in saved:
+                current = EvidenceRegistry(self.root, self.plan)._verified(
+                    index, saved["supervisor"], now_ns)
+            else:
+                # Legacy direct-session layout, retained for offline compatibility.
+                session = saved["session"]
+                if not isinstance(session, str) or not session.startswith("pilot_") or not session.replace("_", "").isalnum():
+                    raise ValueError("INVALID_SESSION")
+                path = self.root / ("block_%04d" % index) / session
+                current = inspect_session(path, self.plan, index)
             if current != saved:
                 raise ValueError("PERSISTED_EVIDENCE_MISMATCH")
             evidence.append((index, current))
@@ -36,7 +45,7 @@ class Coordinator:
         position, index = self.plan.position(now_ns)
         with CaptureLock(self.lock):
             j = Journal(self.root, self.plan)
-            summary = self.reconcile(j)
+            summary = self.reconcile(j, now_ns)
             blocks = j.data["blocks"]
             if blocks and blocks[-1]["state"] in ("RUNNING", "FAILED"):
                 return dict(status="STOP_UNRESOLVED_OR_FAILED", summary=summary)
