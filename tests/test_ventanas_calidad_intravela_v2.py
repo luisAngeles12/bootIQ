@@ -38,8 +38,15 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["windows"]["5"],"FLAGGED_CONTEXT")
         for i in range(21,30):
             r=e.add(row(i,i))
+            # Recovery records 21..24 remain flagged; 24 is still in [24,29].
+            self.assertEqual(r["windows"]["5"],"FLAGGED_CONTEXT")
+        r=e.add(row(30,30))
         self.assertEqual(r["windows"]["5"],"NO_DIAGNOSTIC_FLAG")
         self.assertEqual(r["windows"]["15"],"FLAGGED_CONTEXT")
+        for i in range(31,40):
+            r=e.add(row(i,i))
+            self.assertEqual(r["windows"]["15"],"FLAGGED_CONTEXT")
+        self.assertEqual(e.add(row(40,40))["windows"]["15"],"NO_DIAGNOSTIC_FLAG")
 
     def test_global_gap(self):
         e=Windows()
