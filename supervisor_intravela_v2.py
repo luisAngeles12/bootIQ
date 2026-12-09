@@ -99,12 +99,14 @@ def main():
     p.add_argument("--root",default="data_intravela_supervisor_v2")
     p.add_argument("--seconds",type=int,default=300)
     p.add_argument("--attempts",type=int,default=3)
+    p.add_argument("--total-timeout",type=int,default=None,
+                   help="Maximum elapsed seconds across diagnostic attempts")
     a=p.parse_args()
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
-        report=supervise(a.root,a.seconds,attempts=a.attempts)
+        report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout)
     print(json.dumps(report,indent=2,allow_nan=False))
     if report["status"]!="ACCEPTED":
         raise SystemExit(1)
