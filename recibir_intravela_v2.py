@@ -94,7 +94,7 @@ class Receiver:
                     timing=self.timing.report(),
                     authorizes_trades=False,authorizes_learning=False)
 
-def capture(iq,root,session,seconds,*,capacity=4096):
+def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
     if type(seconds) is not int or not 10<=seconds<=900 or iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_CAPTURE_REQUIRED")
     codes=iq.get_all_ACTIVES_OPCODE()
@@ -114,7 +114,7 @@ def capture(iq,root,session,seconds,*,capacity=4096):
     check()
     if type(capacity) is not int or capacity<1:
         raise ValueError("INVALID_QUEUE_CAPACITY")
-    receiver=Receiver(SegmentWriter(root,session),ids,capacity)
+    receiver=Receiver(SegmentWriter(root,session,compression_level=compression_level),ids,capacity)
     def observe(*args):
         raw=args[-1]
         start=time.perf_counter_ns()
