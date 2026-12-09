@@ -30,6 +30,8 @@ def expanded(path,limit):
 def verify_archive(source,archive):
     source,archive=Path(source),Path(archive)
     m=verify(source)
+    if m.get("compression") is not None:
+        raise ValueError("SOURCE_ALREADY_COMPRESSED")
     report=json.loads((archive/"archive.json").read_text(encoding="utf-8"))
     if (report["status"]!="ARCHIVE_VERIFIED" or report["session"]!=m["session"]
         or report["source_manifest_sha256"]!=digest(source/"manifest.json")
@@ -63,6 +65,8 @@ def archive_session(source,root,*,level=6):
     if root==source or source in root.parents:
         raise ValueError("ARCHIVE_INSIDE_SOURCE")
     m=verify(source)
+    if m.get("compression") is not None:
+        raise ValueError("SOURCE_ALREADY_COMPRESSED")
     path=root/source.name
     path.mkdir(parents=True,exist_ok=False)
     manifest_hash=digest(source/"manifest.json")
