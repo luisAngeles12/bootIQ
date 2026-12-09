@@ -71,15 +71,20 @@ def run(iq,seconds):
     if len(ids)!=len(ACTIVOS):
         raise RuntimeError("DUPLICATE_OPCODE")
     api=iq.api
-    ws=api.websocket_client.wss
+    client=api.websocket_client
+    ws=client.wss
     original=ws.on_message
+    handler=client.on_message
     probe=Probe(ids)
     def observe(*args):
-        probe.observe(args[-1])
-        return original(*args)
+        # The legacy WebSocketApp dispatcher is not the message handler.
+        # Call the repository handler directly, with only the payload.
+        raw=args[-1]
+        probe.observe(raw)
+        return handler(raw)
     ws.on_message=observe
     def check_session():
-        if iq.api is not api or api.websocket_client.wss is not ws or not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
+        if iq.api is not api or api.websocket_client is not client or client.wss is not ws or not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("SESSION_LOST")
     start=time.monotonic()
     try:
