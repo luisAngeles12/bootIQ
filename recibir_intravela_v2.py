@@ -6,6 +6,7 @@ from esquema_intravela_v2 import normalize
 from almacenar_intravela_v2 import SegmentWriter
 from recopilar_velas_prospectivas import ACTIVOS
 from telemetria_intravela_v2 import Timing
+from monitor_intravela_v2 import Monitor
 
 class Receiver:
     def __init__(self,writer,ids,capacity=4096):
@@ -128,8 +129,10 @@ def capture(iq,root,session,seconds,*,capacity=4096):
             raise
         finally:
             receiver.timing.observe("original_handler",queued,time.perf_counter_ns())
+    monitor=Monitor(receiver.timing)
     complete=False
     try:
+        monitor.start()
         ws.on_message=observe
         for asset in ACTIVOS:
             check()
@@ -140,7 +143,9 @@ def capture(iq,root,session,seconds,*,capacity=4096):
             api.subscribe_all_size(codes[asset])
         deadline=time.monotonic()+seconds
         while time.monotonic()<deadline:
+            begin=time.perf_counter_ns()
             check()
+            receiver.timing.observe("session_check",begin,time.perf_counter_ns())
             if receiver.failed.is_set():
                 raise RuntimeError("CAPTURE_FAILED")
             time.sleep(.25)
@@ -151,7 +156,11 @@ def capture(iq,root,session,seconds,*,capacity=4096):
         raise
     finally:
         ws.on_message=original
-        report=receiver.finish(complete=complete)
+        try:
+            activity=monitor.finish()
+        finally:
+            report=receiver.finish(complete=complete)
+    report["activity"]=activity
     if report["manifest"]["capture_state"]!="COMPLETE":
         raise RuntimeError("INCOMPLETE_CAPTURE:"+str(report["reason"]))
     return report
