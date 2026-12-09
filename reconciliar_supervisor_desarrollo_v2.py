@@ -1,5 +1,6 @@
 """Read-only inspection of existing supervisor output. Never starts capture."""
 import json
+import hashlib
 import re
 from pathlib import Path
 from politica_reintentos_desarrollo_v2 import next_decision
@@ -15,7 +16,10 @@ def reconcile_supervisor(root, plan, index, now_ns):
         raise ValueError("TOTAL_DISK_BUDGET")
     if not re.fullmatch(r"supervisor_[0-9a-f]{32}", root.name):
         raise ValueError("INVALID_SUPERVISOR_ID")
-    report = json.loads((root/"supervisor.json").read_text(encoding="utf-8"))
+    report_path = root/"supervisor.json"
+    report_bytes = report_path.read_bytes()
+    report_digest = hashlib.sha256(report_bytes).hexdigest()
+    report = json.loads(report_bytes.decode("utf-8"))
     if (report.get("status") != "ACCEPTED"
             or report.get("authorizes_trades") is not False
             or report.get("authorizes_learning") is not False
@@ -59,6 +63,9 @@ def reconcile_supervisor(root, plan, index, now_ns):
     if not (last["started_ns"] <= evidence["first_receive_ns"]
             <= evidence["last_receive_ns"] <= last["ended_ns"]):
         raise ValueError("RECEIPT_OUTSIDE_ATTEMPT")
+    if report_path.read_bytes() != report_bytes:
+        raise ValueError("SUPERVISOR_REPORT_CHANGED")
+    evidence = dict(evidence, supervisor_sha256=report_digest)
     return dict(status="OFFLINE_VERIFIED", evidence=evidence,
                 resources=resources, authorizes_trades=False,
                 authorizes_learning=False,evaluation_sealed=True)
