@@ -59,7 +59,7 @@ def groups(rows):
     return {key:summarize([r for r in rows if r["regime"]==key]) for key in REGIMES}
 
 
-def evaluate(rows,predictions,*,start,end):
+def reconcile(rows,predictions,*,start,end):
     rows=list(rows)
     predictions=list(predictions)
     windows=folds(rows,start=start,end=end)
@@ -91,6 +91,11 @@ def evaluate(rows,predictions,*,start,end):
     if not matched:
         raise ValueError("EMPTY_MATCHED_REGIMES")
     matched.sort(key=lambda r:(r["signal_ts"],r["asset"]))
+    return matched,len(regimes),len(predictions)
+
+
+def evaluate(rows,predictions,*,start,end):
+    matched,classified_count,prediction_count=reconcile(rows,predictions,start=start,end=end)
     by_fold,by_asset=defaultdict(list),defaultdict(list)
     representatives={}
     for r in matched:
@@ -100,9 +105,9 @@ def evaluate(rows,predictions,*,start,end):
     result=groups(matched)
     if sum(s["opportunities"] for s in result.values())!=len(matched):
         raise ValueError("REGIME_COVERAGE_MISMATCH")
-    return dict(status="DEVELOPMENT_ONLY",prediction_count=len(predictions),
-                classified_count=len(regimes),matched_count=len(matched),
-                excluded_unclassified=len(predictions)-len(matched),
+    return dict(status="DEVELOPMENT_ONLY",prediction_count=prediction_count,
+                classified_count=classified_count,matched_count=len(matched),
+                excluded_unclassified=prediction_count-len(matched),
                 overall=summarize(matched),regimes=result,
                 by_fold={k:groups(v) for k,v in sorted(by_fold.items())},
                 by_asset={k:groups(v) for k,v in sorted(by_asset.items())},
