@@ -46,7 +46,7 @@ def audit(path,initial,final):
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
-def run(iq,root,seconds):
+def run(iq,root,seconds,*,initial_balance=None):
     if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     root=Path(root)
@@ -59,14 +59,17 @@ def run(iq,root,seconds):
     try:
         atomic_json(report_path,dict(status="PILOT_PENDING",session=session,
                     evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False))
-        initial=iq.get_balance()
-        if type(initial) not in (int,float) or not isfinite(initial):
+        initial=iq.get_balance() if initial_balance is None else initial_balance
+        if type(initial) not in (int,float) or not isfinite(initial) or initial<0:
             raise RuntimeError("INVALID_BALANCE")
+        if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
+            raise RuntimeError("SESSION_LOST_BEFORE_CAPTURE")
         result=capture(iq,root,session,seconds)
         if iq.get_balance_mode()!="PRACTICE" or not iq.check_connect():
             raise RuntimeError("SESSION_LOST")
         final=iq.get_balance()
         report=audit(root/session,initial,final)
+        report["initial_balance_source"]="connection_bootstrap" if initial_balance is not None else "fresh_query"
         report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
         atomic_json(report_path,report)
         return report
@@ -94,7 +97,9 @@ def main():
         conexion.conectar()
         if estado.Iq is None:
             raise RuntimeError("NO_CONNECTION")
-        report=run(estado.Iq,args.root,args.seconds)
+        if estado.balance_inicial is None:
+            raise RuntimeError("NO_BOOTSTRAP_BALANCE")
+        report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial)
         print(json.dumps(report,indent=2,allow_nan=False))
         if report["status"]!="PILOT_ACCEPTED":
             raise SystemExit(1)
