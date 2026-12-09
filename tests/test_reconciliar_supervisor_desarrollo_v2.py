@@ -94,7 +94,15 @@ class Tests(unittest.TestCase):
         self.evidence.update(session=session2,first_receive_ns=self.ns+106*10**9,
                              last_receive_ns=self.ns+179*10**9)
         self.save()
-        self.assertEqual(self.run_check()["status"],"OFFLINE_VERIFIED")
+        original = self.run_check()
+        self.assertEqual(original["status"],"OFFLINE_VERIFIED")
+        failure = self.dest/(self.session+"_failure.json")
+        data = json.loads(failure.read_text(encoding="utf-8"))
+        data["diagnostic_note"] = "modified after initial verification"
+        failure.write_text(json.dumps(data),encoding="utf-8")
+        modified = self.run_check()
+        self.assertNotEqual(original["evidence"]["failed_attempts_sha256"],
+                            modified["evidence"]["failed_attempts_sha256"])
         self.report["attempts"][1]["started_ns"]=self.ns+104*10**9
         self.save()
         with self.assertRaisesRegex(ValueError,"INVALID_ATTEMPT_ADMISSION"):
