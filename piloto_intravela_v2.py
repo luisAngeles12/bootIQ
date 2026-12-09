@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from math import isfinite
 from collections import Counter
-from almacenar_intravela_v2 import verify,atomic_json
+from almacenar_intravela_v2 import verify,atomic_json,open_segment
 from recibir_intravela_v2 import capture,ACTIVOS
 from esquema_intravela_v2 import SIZES
 
@@ -18,7 +18,7 @@ def audit(path,initial,final):
     units=Counter()
     clocks=0
     for s in m["segments"]:
-        with (path/s["file"]).open(encoding="utf-8") as f:
+        with open_segment(path/s["file"],"rt") as f:
             for line in f:
                 r=json.loads(line)
                 units[str(r["quality"]["timestamp_unit_candidate"])]+=1
@@ -43,6 +43,8 @@ def audit(path,initial,final):
                 balance_initial=initial,balance_final=final,assets={k:dict(v) for k,v in assets.items()},
                 timesync=clocks,units=dict(units),annotation=m["annotation"],
                 bytes=sum(s["bytes"] for s in m["segments"]),segments=len(m["segments"]),
+                stored_bytes=sum(s.get("stored_bytes",s["bytes"]) for s in m["segments"]),
+                compression=m.get("compression"),
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
