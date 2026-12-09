@@ -36,7 +36,7 @@ def classify(root,returncode):
     return "STOP_UNVERIFIED"
 
 def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
-              total_timeout=None,clock=time.monotonic):
+              total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns):
     if type(seconds) is not int or not 10<=seconds<=900:
         raise ValueError("INVALID_DURATION")
     if type(attempts) is not int or not 1<=attempts<=5:
@@ -58,7 +58,7 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
             return persist("STOP_TOTAL_TIMEOUT")
         dest=root/f"attempt_{i:02d}"
         dest.mkdir()
-        record=dict(attempt=i,directory=dest.name,started_ns=time.time_ns())
+        record=dict(attempt=i,directory=dest.name,started_ns=wall_clock())
         history.append(record)
         persist("RUNNING")
         try:
@@ -66,7 +66,7 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
             if deadline is not None:
                 timeout=min(timeout,deadline-clock())
                 if timeout < seconds:
-                    record.update(outcome="STOP_TOTAL_TIMEOUT",ended_ns=time.time_ns())
+                    record.update(outcome="STOP_TOTAL_TIMEOUT",ended_ns=wall_clock())
                     return persist("STOP_TOTAL_TIMEOUT")
             proc=runner([sys.executable,str(Path(__file__).resolve().with_name("piloto_intravela_v2.py")),
                          "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"],
@@ -77,7 +77,7 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
             outcome="STOP_TIMEOUT"
         except OSError:
             outcome="STOP_LAUNCH_FAILURE"
-        record.update(outcome=outcome,ended_ns=time.time_ns())
+        record.update(outcome=outcome,ended_ns=wall_clock())
         if deadline is not None and clock() >= deadline:
             record["outcome"]="STOP_TOTAL_TIMEOUT"
             return persist("STOP_TOTAL_TIMEOUT")
