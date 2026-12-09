@@ -90,5 +90,36 @@ class Tests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.step(0)
 
+
+    def test_nested_registry_reconciled_after_restart(self):
+        from integrar_evidencia_desarrollo_v2 import EvidenceRegistry
+        self.step(0)
+        self.journal().begin(0, self.ns)
+        evidence = dict(session="pilot_"+"b"*32, first_receive_ns=self.ns,
+                        last_receive_ns=self.ns+1, records=2,
+                        manifest_sha256="a"*64, stored_bytes=100)
+        supervisor = "supervisor_"+"c"*32
+        registry = EvidenceRegistry(self.root,self.plan)
+        with patch("integrar_evidencia_desarrollo_v2.reconcile_supervisor",
+                   return_value=dict(evidence=evidence)) as verify:
+            registry.record(0,supervisor,self.ns+10)
+            self.c = Coordinator(self.root,self.plan)
+            self.assertEqual(self.step(900)["summary"]["verified_blocks"],1)
+            self.assertEqual(verify.call_args.args[0],self.root/"block_0000"/supervisor)
+        with patch("integrar_evidencia_desarrollo_v2.reconcile_supervisor",
+                   return_value=dict(evidence=dict(evidence,records=3))):
+            with self.assertRaisesRegex(ValueError,"PERSISTED_EVIDENCE_MISMATCH"):
+                self.step(900)
+
+    def test_invalid_direct_session_path(self):
+        self.step(0)
+        j = self.journal()
+        j.begin(0,self.ns)
+        j.complete(0,dict(session="../outside",first_receive_ns=self.ns,
+                          last_receive_ns=self.ns+1,records=2,
+                          manifest_sha256="a"*64,stored_bytes=100))
+        with self.assertRaisesRegex(ValueError,"INVALID_SESSION"):
+            self.step(900)
+
 if __name__ == "__main__":
     unittest.main()
