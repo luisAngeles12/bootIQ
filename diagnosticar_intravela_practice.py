@@ -57,7 +57,7 @@ class Probe:
     def report(self):
         with self.lock:
             return dict(counts=dict(self.counts),invalid=self.invalid,
-                groups={a:{n:{k:v for k,v in g.items() if k!="last"}
+                groups={a:{n:{k:dict(v) if isinstance(v,Counter) else v for k,v in g.items() if k!="last"}
                            for (asset,n),g in self.groups.items() if asset==a}
                         for a in self.ids.values()})
 
@@ -78,22 +78,27 @@ def run(iq,seconds):
         probe.observe(args[-1])
         return original(*args)
     ws.on_message=observe
+    def check_session():
+        if iq.api is not api or api.websocket_client.wss is not ws or not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
+            raise RuntimeError("SESSION_LOST")
     start=time.monotonic()
     try:
         for a in ACTIVOS:
-            if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
-                raise RuntimeError("SESSION_LOST")
+            check_session()
             for size in iq.size:
                 api.real_time_candles_maxdict_table[a][size]=2
+            check_session()
             api.subscribe_all_size(codes[a])
             for size in SIZES:
+                check_session()
                 api.subscribe(codes[a],size)
+        check_session()
         iq.subscribe_commission_changed("turbo-option")
         deadline=time.monotonic()+seconds
         while time.monotonic()<deadline:
-            if iq.api is not api or api.websocket_client.wss is not ws or not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
-                raise RuntimeError("SESSION_LOST")
+            check_session()
             time.sleep(.5)
+        check_session()
         return dict(status="DEVELOPMENT_ONLY",duration_seconds=time.monotonic()-start,
                     requested_sizes=list(SIZES),**probe.report(),authorizes_trades=False,
                     authorizes_learning=False,evaluation_sealed=True,
