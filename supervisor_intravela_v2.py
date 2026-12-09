@@ -7,6 +7,7 @@ import time
 import uuid
 from pathlib import Path
 from almacenar_intravela_v2 import atomic_json
+from bloqueo_intravela_v2 import CaptureLock,DEFAULT_LOCK
 
 def classify(root,returncode):
     root=Path(root)
@@ -85,7 +86,8 @@ def main():
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
-    report=supervise(a.root,a.seconds,attempts=a.attempts)
+    with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
+        report=supervise(a.root,a.seconds,attempts=a.attempts)
     print(json.dumps(report,indent=2,allow_nan=False))
     if report["status"]!="ACCEPTED":
         raise SystemExit(1)
