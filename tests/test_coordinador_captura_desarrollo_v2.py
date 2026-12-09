@@ -105,7 +105,8 @@ class Tests(unittest.TestCase):
             registry.record(0,supervisor,self.ns+10)
             self.c = Coordinator(self.root,self.plan)
             self.assertEqual(self.step(900)["summary"]["verified_blocks"],1)
-            self.assertEqual(verify.call_args.args[0],self.root/"block_0000"/supervisor)
+            self.assertEqual(verify.call_args.args[0].resolve(),
+                             (self.root/"block_0000"/supervisor).resolve())
         with patch("integrar_evidencia_desarrollo_v2.reconcile_supervisor",
                    return_value=dict(evidence=dict(evidence,records=3))):
             with self.assertRaisesRegex(ValueError,"PERSISTED_EVIDENCE_MISMATCH"):
