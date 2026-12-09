@@ -3,7 +3,8 @@ import time
 from queue import Queue, Full, Empty
 from threading import Thread, Lock, Event
 from esquema_intravela_v2 import normalize
-from almacenar_intravela_v2 import SegmentWriter
+from almacenar_intravela_v2 import SegmentWriter,atomic_json
+from pathlib import Path
 from recopilar_velas_prospectivas import ACTIVOS
 from telemetria_intravela_v2 import Timing
 from monitor_intravela_v2 import Monitor
@@ -131,6 +132,8 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
             receiver.timing.observe("original_handler",queued,time.perf_counter_ns())
     monitor=Monitor(receiver.timing)
     complete=False
+    activity=None
+    report=None
     try:
         monitor.start()
         ws.on_message=observe
@@ -157,9 +160,21 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
     finally:
         ws.on_message=original
         try:
-            activity=monitor.finish()
+            try:
+                activity=monitor.finish()
+            finally:
+                report=receiver.finish(complete=complete)
         finally:
-            report=receiver.finish(complete=complete)
+            if not complete or report is None or report["manifest"]["capture_state"]!="COMPLETE":
+                diagnostic=dict(status="CAPTURE_INTERRUPTED",session=session,
+                                reason=receiver.reason or "FINALIZATION_FAILED",
+                                accepted=receiver.accepted,ignored=receiver.ignored,
+                                written=receiver.written,highwater=receiver.highwater,
+                                consumer_alive=receiver.thread.is_alive(),
+                                timing=receiver.timing.report(),activity=activity,
+                                authorizes_trades=False,authorizes_learning=False,
+                                evaluation_sealed=True)
+                atomic_json(Path(root)/(session+"_failure.json"),diagnostic)
     report["activity"]=activity
     if report["manifest"]["capture_state"]!="COMPLETE":
         raise RuntimeError("INCOMPLETE_CAPTURE:"+str(report["reason"]))
