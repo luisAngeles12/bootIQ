@@ -85,5 +85,16 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"RECEIPT_OUTSIDE_ATTEMPT"):
             self.record()
 
+
+    def test_supervisor_report_changed_after_record(self):
+        self.prepare()
+        self.record()
+        report_path = self.root/"block_0000"/self.supervisor/"supervisor.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report["attempts"][0]["ended_ns"] += 1
+        atomic_json(report_path,report)
+        with self.assertRaisesRegex(ValueError,"PERSISTED_EVIDENCE_MISMATCH"):
+            self.c.step(self.ns+900*10**9,usage=self.usage)
+
 if __name__ == "__main__":
     unittest.main()
