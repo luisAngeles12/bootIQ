@@ -64,6 +64,36 @@ class Tests(unittest.TestCase):
         self.assertFalse(report["summary"]["coverage_certified"])
         self.assertEqual(report["index"],1)
 
+    def test_recovery_and_failed_evidence_integrity(self):
+        self.prepare(offset=31)
+        sup = self.root/"block_0000"/self.supervisor
+        with CaptureLock(self.c.lock):
+            (sup/"attempt_01").rename(sup/"attempt_02")
+            failed = sup/"attempt_01"
+            failed.mkdir()
+            session = "pilot_"+"c"*32
+            atomic_json(failed/(session+"_audit.json"),dict(
+                status="PILOT_FAILED",session=session))
+            diagnostic = failed/(session+"_failure.json")
+            failure = dict(session=session,status="CAPTURE_INTERRUPTED",
+                reason="SESSION_LOST",consumer_alive=False,
+                accepted=2,ignored=0,written=2)
+            atomic_json(diagnostic,failure)
+            report_path = sup/"supervisor.json"
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            accepted = dict(report["attempts"][0],attempt=2,
+                directory="attempt_02",started_ns=self.ns+25*10**9)
+            report["attempts"] = [dict(attempt=1,directory="attempt_01",
+                started_ns=self.ns,ended_ns=self.ns+20*10**9,
+                outcome="RETRY_CONNECTION_LOST",returncode=1),accepted]
+            atomic_json(report_path,report)
+        self.assertEqual(self.record()["summary"]["records"],2)
+        self.assertEqual(self.c.step(self.ns+900*10**9,usage=self.usage)
+                         ["summary"]["verified_blocks"],1)
+        atomic_json(diagnostic,dict(failure,extra="tampered"))
+        with self.assertRaisesRegex(ValueError,"PERSISTED_EVIDENCE_MISMATCH"):
+            self.c.step(self.ns+900*10**9,usage=self.usage)
+
     def test_corrupt_before_record(self):
         self.prepare()
         with next(self.path.glob("*.gz")).open("ab") as f:
