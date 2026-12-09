@@ -1,0 +1,106 @@
+"""PRACTICE-only pilot, separate from production and independent evaluation."""
+import argparse
+import hashlib
+import json
+import time
+import uuid
+from pathlib import Path
+from math import isfinite
+from collections import Counter
+from almacenar_intravela_v2 import verify,atomic_json
+from recibir_intravela_v2 import capture,ACTIVOS
+from esquema_intravela_v2 import SIZES
+
+def audit(path,initial,final):
+    path=Path(path)
+    m=verify(path)
+    assets={a:Counter() for a in ACTIVOS}
+    units=Counter()
+    clocks=0
+    for s in m["segments"]:
+        with (path/s["file"]).open(encoding="utf-8") as f:
+            for line in f:
+                r=json.loads(line)
+                units[str(r["quality"]["timestamp_unit_candidate"])]+=1
+                if r["channel"]=="timeSync":
+                    clocks+=1
+                else:
+                    a=assets[r["asset"]]
+                    a["messages"]+=1
+                    for size in r["payload"]["candles"]:
+                        a["size_"+size]+=1
+    reasons=[]
+    if not all(type(x) in (int,float) and isfinite(x) for x in (initial,final)) or initial!=final:
+        reasons.append("BALANCE_MISMATCH")
+    if not clocks:
+        reasons.append("NO_TIMESYNC")
+    for a,c in assets.items():
+        if not c["messages"] or any(not c["size_"+str(s)] for s in SIZES):
+            reasons.append("MISSING_COVERAGE:"+a)
+    return dict(status="PILOT_ACCEPTED" if not reasons else "PILOT_REJECTED",
+                reasons=reasons,session=m["session"],records=m["records"],
+                manifest_sha256=hashlib.sha256((path/"manifest.json").read_bytes()).hexdigest(),
+                balance_initial=initial,balance_final=final,assets={k:dict(v) for k,v in assets.items()},
+                timesync=clocks,units=dict(units),annotation=m["annotation"],
+                bytes=sum(s["bytes"] for s in m["segments"]),segments=len(m["segments"]),
+                evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
+                limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
+
+def run(iq,root,seconds):
+    if iq.get_balance_mode()!="PRACTICE":
+        raise RuntimeError("PRACTICE_REQUIRED")
+    root=Path(root)
+    root.mkdir(parents=True,exist_ok=True)
+    session="pilot_"+uuid.uuid4().hex
+    report_path=root/(session+"_audit.json")
+    lock=root/".pilot.lock"
+    with lock.open("x"):
+        pass
+    try:
+        atomic_json(report_path,dict(status="PILOT_PENDING",session=session,
+                    evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False))
+        initial=iq.get_balance()
+        if type(initial) not in (int,float) or not isfinite(initial):
+            raise RuntimeError("INVALID_BALANCE")
+        result=capture(iq,root,session,seconds)
+        if iq.get_balance_mode()!="PRACTICE" or not iq.check_connect():
+            raise RuntimeError("SESSION_LOST")
+        final=iq.get_balance()
+        report=audit(root/session,initial,final)
+        report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
+        atomic_json(report_path,report)
+        return report
+    except BaseException as exc:
+        atomic_json(report_path,dict(status="PILOT_FAILED",session=session,
+                    error_type=type(exc).__name__,evaluation_sealed=True,
+                    authorizes_trades=False,authorizes_learning=False))
+        raise
+    finally:
+        lock.unlink()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--seconds",type=int,default=300)
+    p.add_argument("--root",default="data_intravela_piloto_v2")
+    args=p.parse_args()
+    if not 10<=args.seconds<=900:
+        raise ValueError("INVALID_DURATION")
+    from config import MODO_CUENTA
+    if MODO_CUENTA!="PRACTICE":
+        raise RuntimeError("PRACTICE_REQUIRED")
+    import conexion
+    import estado
+    try:
+        conexion.conectar()
+        if estado.Iq is None:
+            raise RuntimeError("NO_CONNECTION")
+        report=run(estado.Iq,args.root,args.seconds)
+        print(json.dumps(report,indent=2,allow_nan=False))
+        if report["status"]!="PILOT_ACCEPTED":
+            raise SystemExit(1)
+    finally:
+        if estado.Iq is not None:
+            estado.Iq.api.close(timeout=2.0)
+
+if __name__=="__main__":
+    main()
