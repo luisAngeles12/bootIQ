@@ -31,7 +31,7 @@ def audit(path,initial,final):
                         a["size_"+size]+=1
     reasons=[]
     if not all(type(x) in (int,float) and isfinite(x) for x in (initial,final)) or initial!=final:
-        reasons.append("BALANCE_MISMATCH")
+        reasons.append("BALANCE_UNVERIFIED" if initial is None or final is None else "BALANCE_MISMATCH")
     if not clocks:
         reasons.append("NO_TIMESYNC")
     for a,c in assets.items():
@@ -65,10 +65,20 @@ def run(iq,root,seconds,*,initial_balance=None):
         if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("SESSION_LOST_BEFORE_CAPTURE")
         result=capture(iq,root,session,seconds)
-        if iq.get_balance_mode()!="PRACTICE" or not iq.check_connect():
-            raise RuntimeError("SESSION_LOST")
-        final=iq.get_balance()
+        final=None
+        balance_error=None
+        try:
+            if iq.get_balance_mode()!="PRACTICE" or not iq.check_connect():
+                raise RuntimeError("SESSION_LOST")
+            final=iq.get_balance()
+            if type(final) not in (int,float) or not isfinite(final) or final<0:
+                final=None
+                raise ValueError("INVALID_FINAL_BALANCE")
+        except Exception as exc:
+            balance_error=type(exc).__name__
+            final=None
         report=audit(root/session,initial,final)
+        report["balance_final_error"]=balance_error
         report["initial_balance_source"]="connection_bootstrap" if initial_balance is not None else "fresh_query"
         report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
         atomic_json(report_path,report)
