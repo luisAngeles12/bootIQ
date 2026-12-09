@@ -48,7 +48,7 @@ def audit(path,initial,final):
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
-def run(iq,root,seconds,*,initial_balance=None):
+def run(iq,root,seconds,*,initial_balance=None,compression_level=None):
     if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     root=Path(root)
@@ -66,7 +66,8 @@ def run(iq,root,seconds,*,initial_balance=None):
             raise RuntimeError("INVALID_BALANCE")
         if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("SESSION_LOST_BEFORE_CAPTURE")
-        result=capture(iq,root,session,seconds)
+        result=(capture(iq,root,session,seconds) if compression_level is None else
+                capture(iq,root,session,seconds,compression_level=compression_level))
         final=None
         balance_error=None
         try:
@@ -99,6 +100,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=int,default=300)
     p.add_argument("--root",default="data_intravela_piloto_v2")
+    p.add_argument("--gzip-level",type=int,choices=range(1,10))
     args=p.parse_args()
     if not 10<=args.seconds<=900:
         raise ValueError("INVALID_DURATION")
@@ -113,7 +115,7 @@ def main():
             raise RuntimeError("NO_CONNECTION")
         if estado.balance_inicial is None:
             raise RuntimeError("NO_BOOTSTRAP_BALANCE")
-        report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial)
+        report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level)
         print(json.dumps(report,indent=2,allow_nan=False))
         if report["status"]!="PILOT_ACCEPTED":
             raise SystemExit(1)
