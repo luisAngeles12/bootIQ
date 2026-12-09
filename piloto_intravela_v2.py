@@ -10,6 +10,7 @@ from collections import Counter
 from almacenar_intravela_v2 import verify,atomic_json,open_segment
 from recibir_intravela_v2 import capture,ACTIVOS
 from esquema_intravela_v2 import SIZES
+from bloqueo_intravela_v2 import CaptureLock
 
 def audit(path,initial,final):
     path=Path(path)
@@ -107,21 +108,23 @@ def main():
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
-    import conexion
-    import estado
-    try:
-        conexion.conectar()
-        if estado.Iq is None:
-            raise RuntimeError("NO_CONNECTION")
-        if estado.balance_inicial is None:
-            raise RuntimeError("NO_BOOTSTRAP_BALANCE")
-        report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level)
-        print(json.dumps(report,indent=2,allow_nan=False))
-        if report["status"]!="PILOT_ACCEPTED":
-            raise SystemExit(1)
-    finally:
-        if estado.Iq is not None:
-            estado.Iq.api.close(timeout=2.0)
+    with CaptureLock():
+        import conexion
+        import estado
+        try:
+            conexion.conectar()
+            if estado.Iq is None:
+                raise RuntimeError("NO_CONNECTION")
+            if estado.balance_inicial is None:
+                raise RuntimeError("NO_BOOTSTRAP_BALANCE")
+            report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level)
+            print(json.dumps(report,indent=2,allow_nan=False))
+            if report["status"]!="PILOT_ACCEPTED":
+                raise SystemExit(1)
+        finally:
+            if estado.Iq is not None:
+                estado.Iq.api.close(timeout=2.0)
+
 
 if __name__=="__main__":
     main()
