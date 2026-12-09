@@ -19,13 +19,14 @@ def demonstrate():
         start = plan.start*10**9
         coordinator = Coordinator(root,plan)
         usage = lambda p: SimpleNamespace(free=20*1024**3)
-        admission = coordinator.step(start,usage=usage)
-        if admission["status"] != "OFFLINE_ADMISSION_ONLY":
-            raise RuntimeError("SYNTHETIC_ADMISSION_FAILED")
         supervisor = "supervisor_"+"a"*32
         session = "pilot_"+"b"*32
         with CaptureLock(coordinator.lock):
-            Journal(root,plan).begin(0,start)
+            journal = Journal(root,plan)
+            admission = coordinator._step_locked(journal,start,usage=usage)
+            if admission["status"] != "OFFLINE_ADMISSION_ONLY":
+                raise RuntimeError("SYNTHETIC_ADMISSION_FAILED")
+            journal.begin(0,start)
             sup = root/"block_0000"/supervisor
             dest = sup/"attempt_01"
             dest.mkdir(parents=True)
@@ -46,8 +47,8 @@ def demonstrate():
                 authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
                 attempts=[dict(attempt=1,directory="attempt_01",started_ns=start,
                     ended_ns=start+100*10**9,outcome="ACCEPTED",returncode=0)]))
-        registry = EvidenceRegistry(root,plan)
-        recorded = registry.record(0,supervisor,start+101*10**9)
+            registry = EvidenceRegistry(root,plan)
+            recorded = registry._record_locked(journal,0,supervisor,start+101*10**9)
         reopened = Coordinator(root,plan).step(start+900*10**9,usage=usage)
         if recorded["summary"]["records"] != 2 or reopened["summary"]["verified_blocks"] != 1:
             raise RuntimeError("SYNTHETIC_RECONCILIATION_FAILED")
