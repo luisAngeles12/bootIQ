@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from math import ceil
 from collections import defaultdict
-from almacenar_intravela_v2 import verify
+from almacenar_intravela_v2 import verify,open_segment
 
 def intervals(values):
     gaps=[b-a for a,b in zip(values,values[1:])]
@@ -27,7 +27,7 @@ def audit(path):
     last_wall=None
     first_wall=None
     for s in m["segments"]:
-        with (path/s["file"]).open(encoding="utf-8") as f:
+        with open_segment(path/s["file"],"rt") as f:
             for line in f:
                 r=json.loads(line)
                 mono=r["monotonic_ns"]
