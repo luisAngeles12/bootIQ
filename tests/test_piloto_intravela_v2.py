@@ -126,6 +126,23 @@ class Tests(unittest.TestCase):
                 run(iq,self.root,10,initial_balance=100)
             cap.assert_not_called()
 
+    def test_final_balance_timeout_preserves_audit(self):
+        iq=self.fake()
+        def timeout():
+            raise TimeoutError("balance")
+        iq.get_balance=timeout
+        def simulated(iq,root,session,seconds):
+            m=dataset(root,session)
+            return dict(accepted=6,ignored=0,written=6,highwater=1,manifest=m)
+        with patch("piloto_intravela_v2.capture",side_effect=simulated):
+            r=run(iq,self.root,10,initial_balance=100)
+        self.assertEqual(r["status"],"PILOT_REJECTED")
+        self.assertEqual(r["reasons"],["BALANCE_UNVERIFIED"])
+        self.assertEqual(r["balance_final_error"],"TimeoutError")
+        self.assertIsNone(r["balance_final"])
+        self.assertEqual(r["records"],6)
+        self.assertEqual(json.loads((self.root/(r["session"]+"_audit.json")).read_text()),r)
+
     def test_success_report(self):
         def simulated(iq,root,session,seconds):
             m=dataset(root,session)
