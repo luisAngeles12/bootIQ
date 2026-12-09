@@ -3,6 +3,7 @@ import json
 import hashlib
 import re
 from pathlib import Path
+from almacenar_intravela_v2 import file_digest
 from politica_reintentos_desarrollo_v2 import next_decision
 from manifiesto_captura_desarrollo_v2 import inspect_session
 from supervisor_intravela_v2 import classify
@@ -29,6 +30,7 @@ def reconcile_supervisor(root, plan, index, now_ns):
     if not isinstance(history,list) or not 1 <= len(history) <= plan.max_attempts:
         raise ValueError("INVALID_HISTORY")
     expected = {"supervisor.json"}
+    failed_files = []
     for i, record in enumerate(history,1):
         name = f"attempt_{i:02d}"
         expected.add(name)
@@ -47,6 +49,10 @@ def reconcile_supervisor(root, plan, index, now_ns):
             raise ValueError("ATTEMPT_EVIDENCE_MISMATCH")
         if inventory(dest)["stored_bytes"] > plan.max_session_bytes:
             raise ValueError("ATTEMPT_BUDGET_EXCEEDED")
+        if required == "RETRY_CONNECTION_LOST":
+            for p in sorted(dest.rglob("*")):
+                if p.is_file():
+                    failed_files.append((p.relative_to(root).as_posix(),file_digest(p)))
     if {p.name for p in root.iterdir()} != expected:
         raise ValueError("UNTRACKED_SUPERVISOR_FILES")
     if next_decision(plan,index,now_ns,history)["status"] != "ALREADY_ACCEPTED":
@@ -65,7 +71,9 @@ def reconcile_supervisor(root, plan, index, now_ns):
         raise ValueError("RECEIPT_OUTSIDE_ATTEMPT")
     if report_path.read_bytes() != report_bytes:
         raise ValueError("SUPERVISOR_REPORT_CHANGED")
-    evidence = dict(evidence, supervisor_sha256=report_digest)
+    failed_digest = hashlib.sha256(json.dumps(failed_files, separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
+    evidence = dict(evidence, supervisor_sha256=report_digest,
+                    failed_attempts_sha256=failed_digest)
     return dict(status="OFFLINE_VERIFIED", evidence=evidence,
                 resources=resources, authorizes_trades=False,
                 authorizes_learning=False,evaluation_sealed=True)
