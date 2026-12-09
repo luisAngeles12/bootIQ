@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from esquema_intravela_v2 import encode, VERSION
 from normalizar_intravela_v2 import Annotator
+from recursos_disco_intravela_v2 import DiskBudget
 
 def file_digest(path):
     h=hashlib.sha256()
@@ -50,7 +51,7 @@ def atomic_json(path, value):
     os.replace(temp,path)
 
 class SegmentWriter:
-    def __init__(self,root,session,*,max_records=10000,max_bytes=16*1024*1024,capacity=100000,compression_level=None):
+    def __init__(self,root,session,*,max_records=10000,max_bytes=16*1024*1024,capacity=100000,compression_level=None,disk_budget=None):
         if not isinstance(session,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}",session):
             raise ValueError("INVALID_SESSION_NAME")
         if any(type(v) is not int or v<1 for v in (max_records,max_bytes,capacity)):
@@ -60,6 +61,9 @@ class SegmentWriter:
         self.compression_level=compression_level
         self.annotator=Annotator(session,capacity)
         self.path=Path(root)/session
+        self.disk_budget=disk_budget
+        self.stored_bytes=0
+        self._check_disk()
         self.path.mkdir(parents=True,exist_ok=False)
         self.session=session
         self.max_records=max_records
@@ -73,6 +77,11 @@ class SegmentWriter:
         self.bytes=0
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
 
+    def _check_disk(self,raw=0,additional=0,compress=False):
+        if self.disk_budget is not None:
+            self.disk_budget.check(self.path,stored=self.stored_bytes,raw=raw,
+                                   additional=additional,compress=compress)
+
     def manifest(self,state):
         report=dict(schema=VERSION,status="DEVELOPMENT_ONLY",capture_state=state,
                     session=self.session,max_records=self.max_records,max_bytes=self.max_bytes,
@@ -81,6 +90,8 @@ class SegmentWriter:
                     authorizes_trades=False,authorizes_learning=False)
         if self.compression_level is not None:
             report.update(compression="gzip",compression_level=self.compression_level)
+        if self.disk_budget is not None:
+            report["disk_policy"]=self.disk_budget.policy()
         return report
 
     def _open(self):
@@ -93,6 +104,7 @@ class SegmentWriter:
     def _seal(self):
         if self.file is None:
             return
+        self._check_disk(raw=self.bytes,compress=self.compression_level is not None)
         self.file.flush()
         os.fsync(self.file.fileno())
         self.file.close()
@@ -107,6 +119,7 @@ class SegmentWriter:
             entry.update(compress_sealed(raw,self.path/entry["file"],self.bytes,
                                          entry["sha256"],self.compression_level))
         self.segments.append(entry)
+        self.stored_bytes+=entry.get("stored_bytes",entry["bytes"])
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
         if self.compression_level is not None:
             raw.unlink()
@@ -122,6 +135,8 @@ class SegmentWriter:
             data=encode(annotated)
             if len(data)>self.max_bytes:
                 raise ValueError("RECORD_TOO_LARGE")
+            self._check_disk(raw=self.bytes if self.file is not None else 0,
+                             additional=len(data),compress=self.compression_level is not None)
             # Byte limit is a rotation target; one record may cross it.
             if self.file is None:
                 self._open()
