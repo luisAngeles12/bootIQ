@@ -46,18 +46,26 @@ class EvidenceRegistry:
         self.plan.position(now_ns)
         with CaptureLock(self.lock):
             j = Journal(self.root,self.plan)
-            blocks = j.data["blocks"]
-            if not blocks or blocks[-1]["index"] != index or blocks[-1]["state"] != "RUNNING":
-                raise RuntimeError("NO_RUNNING_BLOCK")
-            if inventory(self.root)["stored_bytes"] > self.plan.max_total_bytes:
-                raise ValueError("TOTAL_DISK_BUDGET")
-            prior = self._reconcile(j,now_ns)
-            evidence = self._verified(index,supervisor,now_ns)
-            summary = aggregate(prior+[(index,evidence)],self.plan)
-            j.complete(index,evidence)
-            return dict(status="OFFLINE_RECORDED",summary=summary,
-                        authorizes_trades=False,authorizes_learning=False,
-                        evaluation_sealed=True)
+            return self._record_locked(j,index,supervisor,now_ns)
+
+    def _record_locked(self, j, index, supervisor, now_ns):
+        """Internal transaction; caller must hold this registry's root lock."""
+        self.plan.bounds(index)
+        self.plan.position(now_ns)
+        if j.root.resolve() != self.root or j.plan != self.plan:
+            raise ValueError("JOURNAL_REGISTRY_MISMATCH")
+        blocks = j.data["blocks"]
+        if not blocks or blocks[-1]["index"] != index or blocks[-1]["state"] != "RUNNING":
+            raise RuntimeError("NO_RUNNING_BLOCK")
+        if inventory(self.root)["stored_bytes"] > self.plan.max_total_bytes:
+            raise ValueError("TOTAL_DISK_BUDGET")
+        prior = self._reconcile(j,now_ns)
+        evidence = self._verified(index,supervisor,now_ns)
+        summary = aggregate(prior+[(index,evidence)],self.plan)
+        j.complete(index,evidence)
+        return dict(status="OFFLINE_RECORDED",summary=summary,
+                    authorizes_trades=False,authorizes_learning=False,
+                    evaluation_sealed=True)
 
     def verify_registry(self, now_ns):
         self.plan.position(now_ns)
