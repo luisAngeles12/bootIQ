@@ -27,6 +27,9 @@ def simulate(plan,index,start_ns,attempts):
         if end>=decision["deadline_ns"]:
             return dict(status="STOP_SIMULATED_DEADLINE",history=history,
                         now_ns=decision["deadline_ns"])
+        if duration > decision["seconds"]:
+            return dict(status="STOP_SIMULATED_RESERVE",history=history,
+                        now_ns=now+decision["seconds"]*NS)
         history.append(dict(attempt=len(history)+1,started_ns=now,
                             ended_ns=end,outcome=outcome))
         now=end
