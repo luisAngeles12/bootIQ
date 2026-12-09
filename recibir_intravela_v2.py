@@ -5,6 +5,7 @@ from threading import Thread, Lock, Event
 from esquema_intravela_v2 import normalize
 from almacenar_intravela_v2 import SegmentWriter
 from recopilar_velas_prospectivas import ACTIVOS
+from telemetria_intravela_v2 import Timing
 
 class Receiver:
     def __init__(self,writer,ids,capacity=4096):
@@ -22,6 +23,7 @@ class Receiver:
         self.ignored=0
         self.written=0
         self.highwater=0
+        self.timing=Timing()
         self.thread=Thread(target=self._consume,daemon=True)
         self.thread.start()
 
@@ -58,12 +60,17 @@ class Receiver:
                     raw,recv,mono,seq=self.queue.get(timeout=.05)
                 except Empty:
                     continue
+                begin=time.perf_counter_ns()
+                self.timing.observe("queue_wait",mono,time.monotonic_ns(),seq)
                 row=normalize(raw,ids=self.ids,receive_ns=recv,monotonic_ns=mono,
                               session=self.writer.session,sequence=seq)
+                self.timing.observe("normalize",begin,time.perf_counter_ns(),seq)
                 if row is None:
                     self.ignored+=1
                 else:
+                    begin=time.perf_counter_ns()
                     self.writer.append(row)
+                    self.timing.observe("writer_append",begin,time.perf_counter_ns(),seq)
                     self.written+=1
         except BaseException as exc:
             self.fail("CONSUMER_"+type(exc).__name__)
@@ -78,9 +85,12 @@ class Receiver:
             raise RuntimeError("DRAIN_TIMEOUT")
         if self.accepted!=self.ignored+self.written:
             self.fail("QUEUE_ACCOUNTING_MISMATCH")
+        begin=time.perf_counter_ns()
         manifest=self.writer.finish(complete=complete and not self.failed.is_set())
+        self.timing.observe("writer_finish",begin,time.perf_counter_ns())
         return dict(manifest=manifest,reason=self.reason,accepted=self.accepted,
                     ignored=self.ignored,written=self.written,highwater=self.highwater,
+                    timing=self.timing.report(),
                     authorizes_trades=False,authorizes_learning=False)
 
 def capture(iq,root,session,seconds,*,capacity=4096):
@@ -106,12 +116,18 @@ def capture(iq,root,session,seconds,*,capacity=4096):
     receiver=Receiver(SegmentWriter(root,session),ids,capacity)
     def observe(*args):
         raw=args[-1]
+        start=time.perf_counter_ns()
+        receiver.timing.entry(start)
         receiver.offer(raw)
+        queued=time.perf_counter_ns()
+        receiver.timing.observe("enqueue",start,queued)
         try:
             return handler(raw)
         except BaseException:
             receiver.fail("HANDLER_FAILURE")
             raise
+        finally:
+            receiver.timing.observe("original_handler",queued,time.perf_counter_ns())
     complete=False
     try:
         ws.on_message=observe
