@@ -1,0 +1,151 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
+from collections import defaultdict
+from unittest.mock import patch
+
+from almacenar_intravela_v2 import SegmentWriter, verify
+from recibir_intravela_v2 import Receiver, capture, ACTIVOS
+
+T=1796800000000000000
+RAW=json.dumps({"name":"timeSync","msg":T//10**6})
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+
+    def receiver(self,capacity=4096):
+        w=SegmentWriter(self.root,"s")
+        r=Receiver(w,{},capacity)
+        self.addCleanup(lambda: r.finish() if not w.closed else None)
+        return r
+
+    def test_drain_and_verify(self):
+        r=self.receiver()
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T):
+            for _ in range(10):
+                r.offer(RAW)
+            r.offer('{"name":"profile","msg":{"private":"discard"}}')
+        report=r.finish(complete=True)
+        self.assertEqual((report["accepted"],report["ignored"],report["written"]),(11,1,10))
+        self.assertEqual(verify(r.writer.path)["records"],10)
+
+    def test_explicit_failure(self):
+        r=self.receiver()
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T):
+            r.offer(RAW)
+        r.fail("SESSION_LOST")
+        report=r.finish(complete=True)
+        self.assertEqual(report["reason"],"SESSION_LOST")
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+        with self.assertRaises(ValueError):
+            verify(r.writer.path)
+
+    def test_overflow(self):
+        r=self.receiver(1)
+        entered=Event()
+        release=Event()
+        original=r.writer.append
+        def slow(row):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError("TEST_TIMEOUT")
+            original(row)
+        try:
+            with patch.object(r.writer,"append",side_effect=slow), patch("recibir_intravela_v2.time.time_ns",return_value=T):
+                r.offer(RAW)
+                self.assertTrue(entered.wait(5))
+                r.offer(RAW)
+                r.offer(RAW)
+                release.set()
+                report=r.finish(complete=True)
+        finally:
+            release.set()
+        self.assertEqual(report["reason"],"QUEUE_FULL")
+        self.assertEqual(report["accepted"],2)
+        self.assertEqual(report["written"],2)
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+
+    def test_malformed(self):
+        r=self.receiver()
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T):
+            r.offer("not json")
+        report=r.finish(complete=True)
+        self.assertTrue(report["reason"].startswith("CONSUMER_"))
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+
+    def test_oversize(self):
+        r=self.receiver()
+        r.offer("x"*(1024*1024+1))
+        report=r.finish(complete=True)
+        self.assertEqual(report["reason"],"INVALID_OR_OVERSIZE_FRAME")
+
+    def test_empty_capture(self):
+        r=self.receiver()
+        self.assertEqual(r.finish(complete=True)["manifest"]["capture_state"],"INCOMPLETE")
+
+    def test_writer_failure(self):
+        r=self.receiver()
+        with patch.object(r.writer,"append",side_effect=OSError("disk")), patch("recibir_intravela_v2.time.time_ns",return_value=T):
+            r.offer(RAW)
+            report=r.finish(complete=True)
+        self.assertEqual(report["reason"],"CONSUMER_OSError")
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+
+    def fake(self):
+        received=[]
+        ws=SimpleNamespace(on_message=lambda *args: None)
+        client=SimpleNamespace(wss=ws,on_message=received.append)
+        codes={a:i+1 for i,a in enumerate(ACTIVOS)}
+        def subscribe(code):
+            ws.on_message(ws,RAW)
+        api=SimpleNamespace(websocket_client=client,
+            real_time_candles_maxdict_table=defaultdict(dict),subscribe_all_size=subscribe)
+        iq=SimpleNamespace(api=api,size=[1,60],get_balance_mode=lambda:"PRACTICE",
+            get_all_ACTIVES_OPCODE=lambda:codes,check_connect=lambda:True)
+        return iq,ws,received
+
+    def test_capture(self):
+        iq,ws,received=self.fake()
+        original=ws.on_message
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,11]):
+            r=capture(iq,self.root,"s",10)
+        self.assertIs(ws.on_message,original)
+        self.assertEqual(len(received),5)
+        self.assertEqual(r["written"],5)
+        self.assertEqual(verify(self.root/"s")["records"],5)
+
+    def test_real_blocked(self):
+        iq,ws,_=self.fake()
+        iq.get_balance_mode=lambda:"REAL"
+        with self.assertRaisesRegex(RuntimeError,"PRACTICE_CAPTURE_REQUIRED"):
+            capture(iq,self.root,"s",10)
+        self.assertFalse((self.root/"s").exists())
+
+    def test_disconnect(self):
+        iq,ws,_=self.fake()
+        original=ws.on_message
+        def lost(code):
+            iq.check_connect=lambda:False
+        iq.api.subscribe_all_size=lost
+        with self.assertRaisesRegex(RuntimeError,"SESSION_LOST"):
+            capture(iq,self.root,"s",10)
+        self.assertIs(ws.on_message,original)
+        with self.assertRaises(ValueError):
+            verify(self.root/"s")
+
+    def test_socket_replaced(self):
+        iq,ws,_=self.fake()
+        def changed(code):
+            iq.api.websocket_client.wss=object()
+        iq.api.subscribe_all_size=changed
+        with self.assertRaisesRegex(RuntimeError,"SESSION_LOST"):
+            capture(iq,self.root,"s",10)
+
+if __name__=="__main__":
+    unittest.main()
