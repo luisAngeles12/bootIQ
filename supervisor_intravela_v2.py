@@ -35,11 +35,15 @@ def classify(root,returncode):
         pass
     return "STOP_UNVERIFIED"
 
-def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep):
+def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
+              total_timeout=None,clock=time.monotonic):
     if type(seconds) is not int or not 10<=seconds<=900:
         raise ValueError("INVALID_DURATION")
     if type(attempts) is not int or not 1<=attempts<=5:
         raise ValueError("INVALID_ATTEMPTS")
+    if total_timeout is not None and (type(total_timeout) is not int or total_timeout < seconds):
+        raise ValueError("INVALID_TOTAL_TIMEOUT")
+    deadline = None if total_timeout is None else clock()+total_timeout
     root=Path(root)/("supervisor_"+uuid.uuid4().hex)
     root.mkdir(parents=True,exist_ok=False)
     history=[]
@@ -50,15 +54,23 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
         return report
     persist("RUNNING")
     for i in range(1,attempts+1):
+        if deadline is not None and deadline-clock() < seconds:
+            return persist("STOP_TOTAL_TIMEOUT")
         dest=root/f"attempt_{i:02d}"
         dest.mkdir()
         record=dict(attempt=i,directory=dest.name,started_ns=time.time_ns())
         history.append(record)
         persist("RUNNING")
         try:
+            timeout=seconds+300
+            if deadline is not None:
+                timeout=min(timeout,deadline-clock())
+                if timeout < seconds:
+                    record.update(outcome="STOP_TOTAL_TIMEOUT",ended_ns=time.time_ns())
+                    return persist("STOP_TOTAL_TIMEOUT")
             proc=runner([sys.executable,str(Path(__file__).resolve().with_name("piloto_intravela_v2.py")),
                          "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"],
-                        timeout=seconds+300,check=False)
+                        timeout=timeout,check=False)
             record["returncode"]=proc.returncode
             outcome=classify(dest,proc.returncode)
         except subprocess.TimeoutExpired:
@@ -66,6 +78,9 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
         except OSError:
             outcome="STOP_LAUNCH_FAILURE"
         record.update(outcome=outcome,ended_ns=time.time_ns())
+        if deadline is not None and clock() >= deadline:
+            record["outcome"]="STOP_TOTAL_TIMEOUT"
+            return persist("STOP_TOTAL_TIMEOUT")
         if outcome=="ACCEPTED":
             return persist("ACCEPTED")
         if outcome!="RETRY_CONNECTION_LOST":
@@ -75,6 +90,8 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
         delay=min(30,5*2**(i-1))
         record["retry_delay_seconds"]=delay
         persist("WAIT_RETRY")
+        if deadline is not None and deadline-clock() < delay+seconds:
+            return persist("STOP_TOTAL_TIMEOUT")
         sleeper(delay)
 
 def main():
