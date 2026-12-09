@@ -4,7 +4,7 @@ import json
 from bisect import bisect_right,bisect_left
 from collections import defaultdict
 from pathlib import Path
-from almacenar_intravela_v2 import verify
+from almacenar_intravela_v2 import verify,open_segment
 
 NS=10**9
 
@@ -56,7 +56,7 @@ def audit(path):
     m=verify(path)
     rows=[]
     for s in m["segments"]:
-        with (path/s["file"]).open(encoding="utf-8") as f:
+        with open_segment(path/s["file"],"rt") as f:
             rows.extend(json.loads(line) for line in f)
     return dict(session=m["session"],status="DEVELOPMENT_ONLY",**correlate(rows),
                 authorizes_trades=False,authorizes_learning=False,
