@@ -110,7 +110,11 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
     original=ws.on_message
     handler=client.on_message
     def check():
-        if iq.api is not api or api.websocket_client is not client or client.wss is not ws or not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
+        if iq.get_balance_mode()!="PRACTICE":
+            raise RuntimeError("PRACTICE_MODE_LOST")
+        if iq.api is not api or api.websocket_client is not client or client.wss is not ws:
+            raise RuntimeError("SESSION_LOST_IDENTITY")
+        if not iq.check_connect():
             raise RuntimeError("SESSION_LOST")
     check()
     if type(capacity) is not int or capacity<1:
@@ -155,7 +159,8 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None):
         check()
         complete=True
     except BaseException as exc:
-        receiver.fail("CAPTURE_"+type(exc).__name__)
+        reason=str(exc) if type(exc) is RuntimeError and str(exc) in ("SESSION_LOST","SESSION_LOST_IDENTITY","PRACTICE_MODE_LOST") else "CAPTURE_"+type(exc).__name__
+        receiver.fail(reason)
         raise
     finally:
         ws.on_message=original
