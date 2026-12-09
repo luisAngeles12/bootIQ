@@ -88,3 +88,40 @@ class Tests(unittest.TestCase):
         for seconds,attempts in ((0,3),(10,0),(10,6),(True,3)):
             with self.assertRaises(ValueError):
                 supervise(self.root,seconds,attempts=attempts)
+
+    def test_total_timeout_caps_subprocess(self):
+        timeouts=[]
+        def runner(args,**kw):
+            timeouts.append(kw["timeout"])
+            reports(Path(args[args.index("--root")+1]),accepted=True)
+            return SimpleNamespace(returncode=0)
+        r=supervise(self.root,10,total_timeout=30,clock=lambda:0,runner=runner)
+        self.assertEqual(r["status"],"ACCEPTED")
+        self.assertEqual(timeouts,[30])
+
+    def test_total_timeout_rejects_late_result(self):
+        now=[0]
+        def runner(args,**kw):
+            reports(Path(args[args.index("--root")+1]),accepted=True)
+            now[0]=30
+            return SimpleNamespace(returncode=0)
+        r=supervise(self.root,10,total_timeout=30,clock=lambda:now[0],runner=runner)
+        self.assertEqual(r["status"],"STOP_TOTAL_TIMEOUT")
+
+    def test_total_timeout_prevents_retry(self):
+        now=[0]
+        calls=[]
+        def runner(args,**kw):
+            calls.append(1)
+            reports(Path(args[args.index("--root")+1]))
+            now[0]=20
+            return SimpleNamespace(returncode=1)
+        r=supervise(self.root,10,total_timeout=30,clock=lambda:now[0],runner=runner,
+                    sleeper=lambda _:self.fail("unexpected retry"))
+        self.assertEqual(r["status"],"STOP_TOTAL_TIMEOUT")
+        self.assertEqual(len(calls),1)
+
+    def test_total_timeout_invalid(self):
+        for value in (9,True,-1,1.5):
+            with self.assertRaises(ValueError):
+                supervise(self.root,10,total_timeout=value)
