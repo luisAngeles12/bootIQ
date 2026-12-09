@@ -39,7 +39,6 @@ def compress_sealed(raw,dest,size,sha,level):
         raise ValueError("COMPRESSED_READBACK_MISMATCH")
     meta=dict(stored_bytes=tmp.stat().st_size,stored_sha256=file_digest(tmp))
     os.replace(tmp,dest)
-    raw.unlink()
     return meta
 
 def atomic_json(path, value):
@@ -109,6 +108,8 @@ class SegmentWriter:
                                          entry["sha256"],self.compression_level))
         self.segments.append(entry)
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
+        if self.compression_level is not None:
+            raw.unlink()
 
     def append(self,row):
         if self.closed or self.failed:
@@ -155,9 +156,16 @@ class SegmentWriter:
                 self.file=None
 
 def verify(path):
+    return _verify(path,allow_incomplete=False)
+
+def verify_sealed_prefix(path):
+    """Read-only verification of the committed prefix; never promotes a session."""
+    return _verify(path,allow_incomplete=True)
+
+def _verify(path,*,allow_incomplete):
     path=Path(path)
     m=json.loads((path/"manifest.json").read_text(encoding="utf-8"))
-    if (m["schema"]!=VERSION or m["status"]!="DEVELOPMENT_ONLY" or m["capture_state"]!="COMPLETE"
+    if (m["schema"]!=VERSION or m["status"]!="DEVELOPMENT_ONLY" or m["capture_state"] not in (("COMPLETE","INCOMPLETE") if allow_incomplete else ("COMPLETE",))
         or m["authorizes_trades"] is not False or m["authorizes_learning"] is not False
         or m["evaluation_sealed"] is not True or m["session"]!=path.name):
         raise ValueError("INVALID_OR_INCOMPLETE_MANIFEST")
@@ -168,7 +176,10 @@ def verify(path):
         raise ValueError("INVALID_COMPRESSION_MANIFEST")
     suffix=".jsonl.gz" if compression=="gzip" else ".jsonl"
     names=[f"segment_{i+1:06d}"+suffix for i in range(len(segments))]
-    if [s["file"] for s in segments]!=names or {p.name for p in path.iterdir()}!=set(names+["manifest.json"]):
+    actual={p.name for p in path.iterdir()}
+    expected=set(names+["manifest.json"])
+    incomplete=m["capture_state"]=="INCOMPLETE"
+    if [s["file"] for s in segments]!=names or not expected<=actual or (not incomplete and actual!=expected):
         raise ValueError("SEGMENT_SET_MISMATCH")
     a=Annotator(m["session"],m["annotation"]["capacity"])
     total=0
@@ -202,6 +213,6 @@ def verify(path):
         if (count,size,first,last,h.hexdigest())!=(s["records"],s["bytes"],s["first_sequence"],s["last_sequence"],s["sha256"]) or not count:
             raise ValueError("SEGMENT_INTEGRITY_MISMATCH")
         total+=count
-    if not total or total!=m["records"] or a.report()!=m["annotation"]:
+    if (not total and not incomplete) or total!=m["records"] or a.report()!=m["annotation"]:
         raise ValueError("MANIFEST_TOTAL_MISMATCH")
     return m
