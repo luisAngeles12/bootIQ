@@ -101,6 +101,31 @@ class Tests(unittest.TestCase):
         self.assertEqual(json.loads(files[0].read_text())["status"],"PILOT_FAILED")
         self.assertFalse((self.root/".pilot.lock").exists())
 
+    def test_bootstrap_balance_no_redundant_query(self):
+        iq=self.fake()
+        calls=[]
+        def balance():
+            calls.append(1)
+            return 100
+        iq.get_balance=balance
+        def simulated(iq,root,session,seconds):
+            self.assertEqual(calls,[])
+            m=dataset(root,session)
+            return dict(accepted=6,ignored=0,written=6,highwater=1,manifest=m)
+        with patch("piloto_intravela_v2.capture",side_effect=simulated):
+            r=run(iq,self.root,10,initial_balance=100)
+        self.assertEqual(calls,[1])
+        self.assertEqual(r["initial_balance_source"],"connection_bootstrap")
+        self.assertEqual(r["status"],"PILOT_ACCEPTED")
+
+    def test_disconnected_before_capture(self):
+        iq=self.fake()
+        iq.check_connect=lambda:False
+        with patch("piloto_intravela_v2.capture") as cap:
+            with self.assertRaisesRegex(RuntimeError,"SESSION_LOST_BEFORE_CAPTURE"):
+                run(iq,self.root,10,initial_balance=100)
+            cap.assert_not_called()
+
     def test_success_report(self):
         def simulated(iq,root,session,seconds):
             m=dataset(root,session)
