@@ -15,7 +15,7 @@ class FakeIQ:
         self.calls=[]
         self.received=[]
         self.ws=SimpleNamespace(on_message=self.received.append)
-        self.api=SimpleNamespace(websocket_client=SimpleNamespace(wss=self.ws),
+        self.api=SimpleNamespace(websocket_client=SimpleNamespace(wss=self.ws,on_message=self.received.append),
             real_time_candles_maxdict_table=defaultdict(dict),
             subscribe_all_size=self.all_size,subscribe=self.subscribe)
 
@@ -105,6 +105,28 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(r["counts"]["candles-generated"],5)
         self.assertFalse(r["authorizes_trades"])
         self.assertFalse(r["authorizes_learning"])
+
+    def test_legacy_dispatcher_not_reentered(self):
+        iq=FakeIQ()
+        def dispatcher(*args):
+            raise AssertionError("legacy dispatcher must not be invoked")
+        iq.ws.on_message=dispatcher
+        original=iq.ws.on_message
+        with patch.object(m.time,"monotonic",side_effect=[0,0,11,11]):
+            r=m.run(iq,10)
+        self.assertIs(iq.ws.on_message,original)
+        self.assertEqual(len(iq.received),5)
+        self.assertEqual(r["counts"]["candles-generated"],5)
+
+    def test_dispatch_with_socket_argument(self):
+        iq=FakeIQ()
+        def send(code):
+            iq.ws.on_message(iq.ws,json.dumps({"name":"timeSync","msg":123}))
+        iq.api.subscribe_all_size=send
+        with patch.object(m.time,"monotonic",side_effect=[0,0,11,11]):
+            r=m.run(iq,10)
+        self.assertEqual(r["counts"]["timeSync"],5)
+        self.assertEqual(len(iq.received),5)
 
     def test_real_blocked(self):
         iq=FakeIQ()
