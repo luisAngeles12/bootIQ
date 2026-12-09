@@ -82,6 +82,7 @@ def run(iq,root,seconds,*,initial_balance=None):
         report["initial_balance_source"]="connection_bootstrap" if initial_balance is not None else "fresh_query"
         report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
         report["timing"]=result.get("timing",{})
+        report["activity"]=result.get("activity",{})
         atomic_json(report_path,report)
         return report
     except BaseException as exc:
