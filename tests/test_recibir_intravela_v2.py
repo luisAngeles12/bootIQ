@@ -105,7 +105,8 @@ class Tests(unittest.TestCase):
         def subscribe(code):
             ws.on_message(ws,RAW)
         api=SimpleNamespace(websocket_client=client,
-            real_time_candles_maxdict_table=defaultdict(dict),subscribe_all_size=subscribe)
+            real_time_candles_maxdict_table=defaultdict(dict),subscribe_all_size=subscribe,
+            unsubscribe_all_size=lambda code: None)
         iq=SimpleNamespace(api=api,size=[1,60],get_balance_mode=lambda:"PRACTICE",
             get_all_ACTIVES_OPCODE=lambda:codes,check_connect=lambda:True)
         return iq,ws,received
@@ -113,12 +114,31 @@ class Tests(unittest.TestCase):
     def test_capture(self):
         iq,ws,received=self.fake()
         original=ws.on_message
+        cancelled=[]
+        def unsubscribe(code):
+            self.assertIs(ws.on_message,original)
+            cancelled.append(code)
+        iq.api.unsubscribe_all_size=unsubscribe
         with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,11]):
             r=capture(iq,self.root,"s",10)
         self.assertIs(ws.on_message,original)
         self.assertEqual(len(received),5)
         self.assertEqual(r["written"],5)
+        self.assertEqual(cancelled,list(iq.get_all_ACTIVES_OPCODE().values()))
         self.assertEqual(verify(self.root/"s")["records"],5)
+
+    def test_unsubscribe_failure_rejects_capture(self):
+        iq,ws,_=self.fake()
+        original=ws.on_message
+        def fail(code):
+            raise TimeoutError("unsubscribe")
+        iq.api.unsubscribe_all_size=fail
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,11]):
+            with self.assertRaisesRegex(RuntimeError,"INCOMPLETE_CAPTURE:UNSUBSCRIBE_FAILED"):
+                capture(iq,self.root,"s",10)
+        self.assertIs(ws.on_message,original)
+        with self.assertRaises(ValueError):
+            verify(self.root/"s")
 
     def test_real_blocked(self):
         iq,ws,_=self.fake()
