@@ -25,9 +25,11 @@ def diagnostic(root, *, start):
         raise ValueError("NEW_DIAGNOSTIC_ROOT_REQUIRED")
     plan = Plan(start=start, end=start+3600, max_attempts=1)
     results = []
+    final_reconciliation_seconds = None
     def report(status):
         result = dict(status=status, plan=asdict(plan), blocks=results,
                       sufficient_blocks=sum(b.get("sufficient",False) for b in results),
+                      final_reconciliation_seconds=final_reconciliation_seconds,
                       coverage_certified=False, authorizes_collection=False,
                       authorizes_trades=False, authorizes_learning=False,
                       evaluation_sealed=True)
@@ -48,13 +50,21 @@ def diagnostic(root, *, start):
             now = time.time_ns()
             if not begin*NS <= now <= (begin+20)*NS:
                 return report("STOP_MISSED_DIAGNOSTIC_BLOCK")
+            supervisor_seconds = None
+            admission_seconds = None
+            tick=time.monotonic()
             def passive(block,budget):
+                nonlocal supervisor_seconds, admission_seconds
+                admission_seconds=time.monotonic()-tick
                 remaining=(end*NS-time.time_ns())//NS
                 if (budget["deadline_ns"] != end*NS or remaining < 870
                         or budget["seconds"] < 780):
                     return dict(status="STOP_INSUFFICIENT_DIAGNOSTIC_TIME")
-                return supervise(block,780,attempts=1,total_timeout=remaining-10)
-            tick=time.monotonic()
+                before=time.monotonic()
+                try:
+                    return supervise(block,780,attempts=1,total_timeout=remaining-10)
+                finally:
+                    supervisor_seconds=time.monotonic()-before
             result=cycle(root,plan,now=time.time_ns,usage=shutil.disk_usage,
                          synthetic_supervisor=passive)
             elapsed=time.monotonic()-tick
@@ -64,12 +74,23 @@ def diagnostic(root, *, start):
             sessions=[p for p in root.glob(f"block_{index:04d}/supervisor_*/attempt_01/pilot_*") if p.is_dir()]
             if len(sessions)!=1:
                 raise ValueError("DIAGNOSTIC_SESSION_COUNT")
+            before=time.monotonic()
             coverage=inspect_coverage(sessions[0],plan,index)
+            coverage_seconds=time.monotonic()-before
+            # Includes registry reconciliation, persistence and cycle overhead.
+            post_supervisor_seconds=(max(0.0,elapsed-admission_seconds-supervisor_seconds)
+                                     if admission_seconds is not None and supervisor_seconds is not None else None)
             results.append(dict(index=index,status="CONNECTED_DIAGNOSTIC_RECORDED",
                                 sufficient=coverage["sufficient"],coverage=coverage,
-                                cumulative=result["summary"],cycle_seconds=elapsed))
+                                cumulative=result["summary"],cycle_seconds=elapsed,
+                                admission_seconds=admission_seconds,
+                                supervisor_seconds=supervisor_seconds,
+                                post_supervisor_seconds=post_supervisor_seconds,
+                                coverage_seconds=coverage_seconds))
             report("DIAGNOSTIC_IN_PROGRESS")
+        before=time.monotonic()
         summary=EvidenceRegistry(root,plan).verify_registry(time.time_ns())
+        final_reconciliation_seconds=time.monotonic()-before
         if summary["verified_blocks"] != plan.count:
             raise ValueError("DIAGNOSTIC_BLOCK_COUNT")
         if summary["records"] != sum(b["coverage"]["evidence"]["records"] for b in results):
