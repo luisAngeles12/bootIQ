@@ -140,6 +140,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
             receiver.timing.observe("original_handler",queued,time.perf_counter_ns())
     monitor=Monitor(receiver.timing)
     complete=False
+    subscribed=[]
     activity=None
     report=None
     try:
@@ -152,6 +153,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
             for size in iq.size:
                 api.real_time_candles_maxdict_table[asset][size]=2
             api.subscribe_all_size(codes[asset])
+            subscribed.append(codes[asset])
         deadline=time.monotonic()+seconds
         while time.monotonic()<deadline:
             begin=time.perf_counter_ns()
@@ -169,6 +171,14 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
     finally:
         ws.on_message=original
         try:
+            if complete:
+                try:
+                    for code in subscribed:
+                        check()
+                        api.unsubscribe_all_size(code)
+                    check()
+                except Exception:
+                    receiver.fail("UNSUBSCRIBE_FAILED")
             try:
                 activity=monitor.finish()
             finally:
