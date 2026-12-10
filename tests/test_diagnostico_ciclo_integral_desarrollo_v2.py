@@ -67,5 +67,35 @@ class Tests(unittest.TestCase):
         self.assertFalse(result["authorizes_learning"])
         self.assertTrue(result["evaluation_sealed"])
 
+    def test_extended_duration_budget(self):
+        def cycle(root,plan,**kwargs):
+            kwargs["synthetic_supervisor"](root,{"deadline_ns":self.ns+900*10**9,"seconds":840})
+            return {"status":"SYNTHETIC_REJECTED"}
+        with patch.object(d.time,"time_ns",return_value=self.ns), patch.object(d,"cycle",side_effect=cycle), patch.object(d,"supervise") as sup:
+            d.diagnostic(self.root,seconds=780)
+            sup.assert_called_once_with(self.root,780,attempts=1,total_timeout=890)
+
+    def test_extended_duration_refuses_late_start(self):
+        def cycle(root,plan,**kwargs):
+            r=kwargs["synthetic_supervisor"](root,{"deadline_ns":self.ns+869*10**9,"seconds":809})
+            self.assertEqual(r["status"],"STOP_INSUFFICIENT_DIAGNOSTIC_TIME")
+            return {"status":"SYNTHETIC_REJECTED"}
+        with patch.object(d.time,"time_ns",return_value=self.ns), patch.object(d,"cycle",side_effect=cycle), patch.object(d,"supervise") as sup:
+            d.diagnostic(self.root,seconds=780)
+            sup.assert_not_called()
+
+    def test_extended_duration_refuses_small_budget(self):
+        def cycle(root,plan,**kwargs):
+            r=kwargs["synthetic_supervisor"](root,{"deadline_ns":self.ns+900*10**9,"seconds":779})
+            self.assertEqual(r["status"],"STOP_INSUFFICIENT_DIAGNOSTIC_TIME")
+            return {"status":"SYNTHETIC_REJECTED"}
+        with patch.object(d.time,"time_ns",return_value=self.ns), patch.object(d,"cycle",side_effect=cycle), patch.object(d,"supervise") as sup:
+            d.diagnostic(self.root,seconds=780)
+            sup.assert_not_called()
+
+    def test_invalid_duration(self):
+        with self.assertRaisesRegex(ValueError,"INVALID_DIAGNOSTIC_DURATION"):
+            d.diagnostic(self.root,seconds=900)
+
 if __name__=="__main__":
     unittest.main()
