@@ -82,5 +82,38 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.run_cycle(supervisor)["status"],"STOP_UNRESOLVED_OR_FAILED")
         supervisor.assert_not_called()
 
+    def test_lock_held_through_supervisor(self):
+        def supervisor(block,budget):
+            contender=Mock()
+            with self.assertRaisesRegex(RuntimeError,"CAPTURE_LOCK_UNAVAILABLE"):
+                self.run_cycle(contender)
+            contender.assert_not_called()
+            return {"status":"STOP_UNVERIFIED"}
+        self.assertEqual(self.run_cycle(supervisor)["status"],"SYNTHETIC_REJECTED")
+
+    def test_clock_crosses_block_after_admission(self):
+        supervisor=Mock()
+        times=iter([self.ns,self.ns+900*10**9])
+        result=self.run_cycle(supervisor,now=lambda:next(times))
+        self.assertEqual(result["status"],"OUTSIDE_BLOCK")
+        supervisor.assert_not_called()
+        self.assertEqual(Journal(self.root,self.plan).data["blocks"],[])
+
+    def test_clock_leaves_insufficient_budget_after_admission(self):
+        supervisor=Mock()
+        times=iter([self.ns,self.ns+850*10**9])
+        result=self.run_cycle(supervisor,now=lambda:next(times))
+        self.assertEqual(result["status"],"INSUFFICIENT_TIME")
+        supervisor.assert_not_called()
+        self.assertEqual(Journal(self.root,self.plan).data["blocks"],[])
+
+    def test_untracked_block_refuses_launch(self):
+        Journal(self.root,self.plan)
+        (self.root/"block_0000").mkdir()
+        supervisor=Mock()
+        with self.assertRaisesRegex(ValueError,"UNTRACKED_BLOCK"):
+            self.run_cycle(supervisor)
+        supervisor.assert_not_called()
+
 if __name__=="__main__":
     unittest.main()
