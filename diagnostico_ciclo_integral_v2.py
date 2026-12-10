@@ -12,7 +12,9 @@ from supervisor_intravela_v2 import supervise
 from cobertura_desarrollo_v2 import inspect_coverage
 from limites_temporales_desarrollo_v2 import NS
 
-def diagnostic(root):
+def diagnostic(root, *, seconds=300):
+    if type(seconds) is not int or seconds not in (300,780):
+        raise ValueError("INVALID_DIAGNOSTIC_DURATION")
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
@@ -23,9 +25,11 @@ def diagnostic(root):
     plan=Plan(start=start,end=start+900,max_attempts=1)
     def passive(block,budget):
         remaining=(budget["deadline_ns"]-time.time_ns())//NS
-        if remaining<420:
+        required = 420 if seconds == 300 else 870
+        if remaining<required or (seconds==780 and budget["seconds"]<seconds):
             return dict(status="STOP_INSUFFICIENT_DIAGNOSTIC_TIME")
-        return supervise(block,300,attempts=1,total_timeout=min(600,remaining-10))
+        return supervise(block,seconds,attempts=1,
+                         total_timeout=min(seconds+300,remaining-10))
     with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
         result=cycle(root,plan,now=time.time_ns,usage=shutil.disk_usage,
                      synthetic_supervisor=passive)
@@ -46,9 +50,10 @@ def diagnostic(root):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",required=True)
+    p.add_argument("--seconds",type=int,choices=(300,780),default=300)
     p.add_argument("--confirm-practice-diagnostic",action="store_true",required=True)
     a=p.parse_args()
-    report=diagnostic(a.root)
+    report=diagnostic(a.root,seconds=a.seconds)
     print(json.dumps(report,indent=2,allow_nan=False))
     if report["status"]!="INTEGRAL_DIAGNOSTIC_VERIFIED":
         raise SystemExit(1)
