@@ -77,5 +77,49 @@ class Tests(unittest.TestCase):
                 d.diagnostic(self.root,start=self.start)
             c.assert_not_called()
 
+    def test_existing_root_refused(self):
+        self.root.mkdir()
+        with patch.object(d,"cycle") as c:
+            with self.assertRaisesRegex(ValueError,"NEW_DIAGNOSTIC_ROOT_REQUIRED"):
+                d.diagnostic(self.root,start=self.start)
+            c.assert_not_called()
+
+    def test_far_future_refuses_without_sleep(self):
+        with patch.object(d,"cycle") as c:
+            result=d.diagnostic(self.root,start=self.start+1800)
+            c.assert_not_called()
+        self.assertEqual(result["status"],"STOP_START_TOO_FAR")
+        self.assertEqual(self.ns,self.start*d.NS)
+
+    def test_overrun_stops_without_shifting_horizon(self):
+        def delayed(root,plan,**kw):
+            result=self.fake_cycle(root,plan,**kw)
+            self.ns+=150*d.NS
+            return result
+        with patch.object(d,"cycle",side_effect=delayed), patch.object(d,"supervise",return_value={"status":"ACCEPTED"}) as sup, patch.object(d,"inspect_coverage",return_value={"sufficient":True,"evidence":{"records":10}}):
+            result=d.diagnostic(self.root,start=self.start)
+        self.assertEqual(result["status"],"STOP_MISSED_DIAGNOSTIC_BLOCK")
+        self.assertEqual(self.calls,[0])
+        self.assertEqual(sup.call_count,1)
+        self.assertEqual(result["plan"]["start"],self.start)
+        self.assertEqual(result["plan"]["end"],self.start+3600)
+
+    def test_insufficient_block_retained_not_certified(self):
+        with patch.object(d,"cycle",side_effect=self.fake_cycle), patch.object(d,"supervise",return_value={"status":"ACCEPTED"}), patch.object(d,"inspect_coverage",return_value={"sufficient":False,"evidence":{"records":10}}), patch.object(d,"EvidenceRegistry") as reg:
+            reg.return_value.verify_registry.return_value={"verified_blocks":4,"records":40}
+            result=d.diagnostic(self.root,start=self.start)
+        self.assertEqual(result["status"],"MULTIBLOCK_DIAGNOSTIC_VERIFIED")
+        self.assertEqual(result["sufficient_blocks"],0)
+        self.assertFalse(result["coverage_certified"])
+
+    def test_final_record_mismatch_raises(self):
+        with patch.object(d,"cycle",side_effect=self.fake_cycle), patch.object(d,"supervise",return_value={"status":"ACCEPTED"}), patch.object(d,"inspect_coverage",return_value={"sufficient":True,"evidence":{"records":10}}), patch.object(d,"EvidenceRegistry") as reg:
+            reg.return_value.verify_registry.return_value={"verified_blocks":4,"records":39}
+            with self.assertRaisesRegex(ValueError,"DIAGNOSTIC_RECORD_COUNT"):
+                d.diagnostic(self.root,start=self.start)
+        import json
+        saved=json.loads((self.root/"diagnostic_report.json").read_text())
+        self.assertEqual(saved["status"],"DIAGNOSTIC_IN_PROGRESS")
+
 if __name__=="__main__":
     unittest.main()
