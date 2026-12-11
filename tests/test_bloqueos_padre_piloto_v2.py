@@ -22,7 +22,7 @@ PARENT = r"""
 import sys,time,subprocess
 from pathlib import Path
 from bloqueo_intravela_v2 import CaptureLock
-supervisor,pilot,dataset,ready,stop=map(Path,sys.argv[1:])
+supervisor,pilot,dataset,ready,stop=map(Path,sys.argv[1:6])
 with CaptureLock(supervisor), CaptureLock(dataset):
     with CaptureLock(pilot):
         pass
@@ -59,7 +59,7 @@ class LockHandoffTests(unittest.TestCase):
             deadline=time.monotonic()+20
             while not self.ready.exists() and proc.poll() is None and time.monotonic()<deadline:
                 time.sleep(0.05)
-            self.assertTrue(self.ready.exists(),"child failed to acquire pilot lock")
+            self.assertTrue(self.ready.exists(),f"child failed to acquire pilot lock; parent returncode={proc.poll()}")
             for lock in (self.supervisor,self.dataset,self.pilot):
                 with self.assertRaisesRegex(RuntimeError,"CAPTURE_LOCK_UNAVAILABLE"):
                     with CaptureLock(lock):
