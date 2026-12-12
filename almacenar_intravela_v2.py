@@ -217,10 +217,7 @@ def _verify(path,*,allow_incomplete):
                 r=json.loads(line)
                 if encode(r)!=line:
                     raise ValueError("NONCANONICAL_RECORD")
-                base=dict(r)
-                quality=base.pop("quality")
-                if a.add(base)["quality"]!=quality:
-                    raise ValueError("ANNOTATION_MISMATCH")
+                a.verify_quality(r,r["quality"])
                 count+=1
                 if first is None:
                     first=r["sequence"]
