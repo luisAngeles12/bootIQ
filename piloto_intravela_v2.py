@@ -109,7 +109,13 @@ def main():
     p.add_argument("--gzip-level",type=int,choices=range(1,10))
     p.add_argument("--min-free-mib",type=int,default=2048)
     p.add_argument("--max-session-mib",type=int,default=128)
+    p.add_argument("--resume-root")
+    p.add_argument("--resume-index",type=int)
+    p.add_argument("--resume-sha256")
     args=p.parse_args()
+    resume=(args.resume_root,args.resume_index,args.resume_sha256)
+    if any(v is not None for v in resume) and not all(v is not None for v in resume):
+        raise ValueError("INCOMPLETE_RESUME_ADMISSION")
     if not 10<=args.seconds<=900:
         raise ValueError("INVALID_DURATION")
     from config import MODO_CUENTA
@@ -117,6 +123,16 @@ def main():
         raise RuntimeError("PRACTICE_REQUIRED")
     budget=DiskBudget(min_free=args.min_free_mib*MIB,max_session=args.max_session_mib*MIB)
     with CaptureLock():
+        if args.resume_root is not None:
+            from validar_admision_piloto_reanudable_v2 import validate_admission
+            root=Path(args.resume_root).resolve()
+            dest=Path(args.root).resolve()
+            block=root/f"block_{args.resume_index:04d}"
+            if (dest.parent.parent!=block or not dest.parent.name.startswith("supervisor_")
+                    or dest.name!="attempt_01"):
+                raise ValueError("RESUME_DESTINATION_MISMATCH")
+            validate_admission(root,index=args.resume_index,
+                               expected_progress_sha256=args.resume_sha256,now_ns=time.time_ns())
         budget.check(Path(args.root).resolve(),stored=0,raw=0)
         import conexion
         import estado
