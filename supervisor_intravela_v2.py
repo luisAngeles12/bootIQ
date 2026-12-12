@@ -36,13 +36,26 @@ def classify(root,returncode):
     return "STOP_UNVERIFIED"
 
 def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
-              total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns):
+              total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns,
+              resume_index=None,resume_sha256=None):
     if type(seconds) is not int or not 10<=seconds<=900:
         raise ValueError("INVALID_DURATION")
     if type(attempts) is not int or not 1<=attempts<=5:
         raise ValueError("INVALID_ATTEMPTS")
     if total_timeout is not None and (type(total_timeout) is not int or total_timeout < seconds):
         raise ValueError("INVALID_TOTAL_TIMEOUT")
+    resume_args=[]
+    if resume_index is not None or resume_sha256 is not None:
+        if (type(resume_index) is not int or resume_index<0
+                or not isinstance(resume_sha256,str) or len(resume_sha256)!=64
+                or any(ch not in "0123456789abcdef" for ch in resume_sha256)
+                or attempts!=1 or total_timeout is None):
+            raise ValueError("INVALID_RESUME_SUPERVISION")
+        block=Path(root)
+        if block.is_symlink() or not block.is_dir() or block.name!=f"block_{resume_index:04d}":
+            raise ValueError("INVALID_RESUME_BLOCK")
+        resume_args=["--resume-root",str(block.parent.resolve()),
+                     "--resume-index",str(resume_index),"--resume-sha256",resume_sha256]
     deadline = None if total_timeout is None else clock()+total_timeout
     root=Path(root)/("supervisor_"+uuid.uuid4().hex)
     root.mkdir(parents=True,exist_ok=False)
@@ -69,7 +82,7 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
                     record.update(outcome="STOP_TOTAL_TIMEOUT",ended_ns=wall_clock())
                     return persist("STOP_TOTAL_TIMEOUT")
             proc=runner([sys.executable,str(Path(__file__).resolve().with_name("piloto_intravela_v2.py")),
-                         "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"],
+                         "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"]+resume_args,
                         timeout=timeout,check=False)
             record["returncode"]=proc.returncode
             outcome=classify(dest,proc.returncode)
