@@ -3,6 +3,8 @@ import argparse
 import json
 import time
 import uuid
+import hashlib
+import sys
 from pathlib import Path
 from bloqueo_intravela_v2 import CaptureLock, DEFAULT_LOCK
 from plan_captura_desarrollo_v2 import Plan
@@ -36,6 +38,8 @@ def diagnostic(root,*,start=None,resume_sha256=None):
                 raise ValueError("START_MUST_BE_NEXT_FUTURE_INTERVAL")
             Journal(root,plan)
         recovery=None
+        expected_target=0
+        expected_digest=hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()
     else:
         path=root/"progress.json"
         if not path.is_file() or path.is_symlink():
@@ -44,9 +48,15 @@ def diagnostic(root,*,start=None,resume_sha256=None):
         if plan!=Plan(start=plan.start,end=plan.start+3600,max_attempts=1) or plan.start%900:
             raise ValueError("FOUR_BLOCK_DIAGNOSTIC_REQUIRED")
         recovery=persist(root,now_ns=time.time_ns(),expected_progress_sha256=resume_sha256)
+        expected_target=recovery["next_future_index"]
+        expected_digest=recovery["progress_sha256"]
     # Each invocation owns a distinct informational heartbeat outside the dataset.
     # Prior heartbeat files remain untouched.
     with PassiveResumeCycle(root,plan) as engine:
+        if hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()!=expected_digest:
+            raise ValueError("JOURNAL_CHANGED_BEFORE_COORDINATOR")
+        if engine.target!=expected_target:
+            raise ValueError("RESUME_TARGET_CHANGED")
         worker=PeriodicHeartbeat(Heartbeat(root.with_name(root.name+".heartbeat."+uuid.uuid4().hex+".json")),interval=10)
         worker.start()
         finished=False
@@ -57,7 +67,7 @@ def diagnostic(root,*,start=None,resume_sha256=None):
                 begin,end=plan.bounds(index)
                 worker.phase("WAITING",index=index)
                 remaining=(begin+2)*NS-time.time_ns()
-                if remaining>900*NS:
+                if remaining>902*NS:
                     raise ValueError("START_TOO_FAR")
                 if remaining>0:
                     time.sleep(remaining/NS)
@@ -80,7 +90,10 @@ def diagnostic(root,*,start=None,resume_sha256=None):
             worker.phase("FINAL_AUDIT")
             tick=time.monotonic()
             final=engine.finalize()
-            result=dict(final,status="PASSIVE_RESUME_DIAGNOSTIC_FINAL_VERIFIED",
+            full=final["complete_blocks"]==plan.count
+            result=dict(final,status=("PASSIVE_RESUME_DIAGNOSTIC_FINAL_VERIFIED" if full else
+                                     "PASSIVE_RESUME_DIAGNOSTIC_PARTIAL_RECONCILED"),
+                        all_blocks_completed=full,
                         recovery=recovery,new_blocks=results,
                         final_reconciliation_seconds=time.monotonic()-tick)
             worker.close("FINISHED")
@@ -88,12 +101,13 @@ def diagnostic(root,*,start=None,resume_sha256=None):
             return result
         finally:
             if not finished:
+                primary=sys.exc_info()[0]
                 try:
                     worker.close("STOPPED")
-                except Exception:
-                    # Do not replace the primary failure with telemetry failure.
-                    if __import__("sys").exc_info()[0] is None:
+                except Exception as exc:
+                    if primary is None:
                         raise
+                    print(f"HEARTBEAT_CLOSE_FAILED: {exc!r}",file=sys.stderr)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
