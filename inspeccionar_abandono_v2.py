@@ -14,6 +14,40 @@ from integrar_evidencia_desarrollo_v2 import EvidenceRegistry
 from manifiesto_captura_desarrollo_v2 import aggregate
 from benchmark_reconciliacion_v2 import snapshot, require_unchanged
 
+def read_heartbeat(root,now_ns):
+    legacy=root.with_name(root.name+".heartbeat.json")
+    paths=([legacy] if legacy.exists() or legacy.is_symlink() else [])
+    paths.extend(p for p in root.parent.iterdir()
+                 if p.name.startswith(root.name+".heartbeat.")
+                 and p.name.endswith(".json"))
+    if not paths:
+        return dict(status="ABSENT")
+    valid=[]
+    invalid=0
+    for path in paths:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("INVALID_HEARTBEAT_PATH")
+        try:
+            h=json.loads(path.read_text(encoding="utf-8"))
+            if (h["version"]!=1 or h["status"]!="INFORMATIONAL_ONLY"
+                or h["phase"] not in ("WAITING","ADMISSION","CAPTURE","VERIFYING","FINAL_AUDIT","STOPPED","FINISHED")
+                or type(h["wall_ns"]) is not int or h["wall_ns"]<=0
+                or any(h.get(k) is not False for k in ("authorizes_collection","authorizes_trades","authorizes_learning","coverage_certified"))
+                or h.get("evaluation_sealed") is not True):
+                raise ValueError("INVALID_HEARTBEAT")
+            valid.append((h["wall_ns"],path.name,h))
+        except (ValueError,KeyError,TypeError,UnicodeError):
+            invalid+=1
+    if not valid:
+        return dict(status="INVALID_INFORMATIONAL_TELEMETRY")
+    stamp,name,h=max(valid,key=lambda item:(item[0],item[1]))
+    result=dict(status="INFORMATIONAL_ONLY",phase=h["phase"],
+                age_seconds=(now_ns-stamp)/1e9,index=h.get("index"),run_id=h.get("run_id"))
+    if len(paths)>1 or paths[0]!=legacy:
+        result.update(source=name,valid_files=len(valid),invalid_files=invalid,
+                      selection="LATEST_REPORTED_WALL_CLOCK_INFORMATIONAL_ONLY")
+    return result
+
 def inspect(root,*,now_ns):
     root=Path(root)
     if root.is_symlink() or not root.is_dir():
@@ -41,24 +75,7 @@ def inspect(root,*,now_ns):
         j=Journal(root,plan)
         blocks=j.data["blocks"]
         verified=aggregate(EvidenceRegistry(root,plan)._reconcile(j,now_ns),plan)
-        heartbeat_path=root.with_name(root.name+".heartbeat.json")
-        heartbeat=dict(status="ABSENT")
-        if heartbeat_path.is_symlink():
-            raise ValueError("INVALID_HEARTBEAT_PATH")
-        if heartbeat_path.exists():
-            try:
-                h=json.loads(heartbeat_path.read_text(encoding="utf-8"))
-                if (h["version"]!=1 or h["status"]!="INFORMATIONAL_ONLY"
-                    or h["phase"] not in ("WAITING","ADMISSION","CAPTURE","VERIFYING","FINAL_AUDIT","STOPPED","FINISHED")
-                    or type(h["wall_ns"]) is not int or h["wall_ns"]<=0
-                    or any(h.get(k) is not False for k in ("authorizes_collection","authorizes_trades","authorizes_learning","coverage_certified"))
-                    or h.get("evaluation_sealed") is not True):
-                    raise ValueError("INVALID_HEARTBEAT")
-                heartbeat=dict(status="INFORMATIONAL_ONLY",phase=h["phase"],
-                               age_seconds=(now_ns-h["wall_ns"])/1e9,
-                               index=h.get("index"),run_id=h.get("run_id"))
-            except (ValueError,KeyError,TypeError,UnicodeError):
-                heartbeat=dict(status="INVALID_INFORMATIONAL_TELEMETRY")
+        heartbeat=read_heartbeat(root,now_ns)
         last=blocks[-1]["state"] if blocks else None
         status=("UNRESOLVED_RUNNING_REVIEW_REQUIRED" if last=="RUNNING" else
                 "FAILED_REVIEW_REQUIRED" if last=="FAILED" else
