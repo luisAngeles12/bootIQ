@@ -114,7 +114,7 @@ def benchmark():
                 tick=time.perf_counter()
                 final=engine.finalize()
                 final_seconds=time.perf_counter()-tick
-        if calls!={"mock":2*count,"real":12} or final["complete_blocks"]!=1920:
+        if calls!={"mock":2*count,"real":8} or final["complete_blocks"]!=1920:
             raise ValueError("FINAL_MISMATCH")
         after=snapshot(root)
         require_unchanged({k:v for k,v in before.items() if k!="progress.json"},
