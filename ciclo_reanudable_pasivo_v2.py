@@ -6,17 +6,20 @@ import shutil
 import time
 from ciclo_reanudable_protegido_offline_v2 import GuardedSyntheticCycle
 from supervisor_intravela_v2 import supervise
+from recuperacion_unificada_offline_v2 import UnifiedOfflineCycle
 
-class PassiveResumeCycle(GuardedSyntheticCycle):
-    def __init__(self,root,plan):
+class PassiveResumeCycle(UnifiedOfflineCycle):
+    def __init__(self,root,plan,*,resume_sha256=None):
         if plan.count!=4 or plan.block_seconds!=900 or plan.max_attempts!=1:
             raise ValueError("FOUR_BLOCK_DIAGNOSTIC_REQUIRED")
-        super().__init__(root,plan,now=time.time_ns)
+        super().__init__(root,plan,now=time.time_ns,expected_progress_sha256=resume_sha256)
 
     def __enter__(self):
         from config import MODO_CUENTA
         if MODO_CUENTA!="PRACTICE":
             raise RuntimeError("PRACTICE_REQUIRED")
+        if self.expected_progress_sha256 is None:
+            return GuardedSyntheticCycle.__enter__(self)
         return super().__enter__()
 
     def step(self):
