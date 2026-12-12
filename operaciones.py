@@ -29,6 +29,8 @@ from motor_aprendizaje_historico import evaluar_salud_prospectiva_fuente
 def normalizar_resultado(resultado):
     try:
         resultado = round(float(resultado), 2)
+        if not math.isfinite(resultado):
+            return None
         print(
             "RESULTADO BRUTO IQ:",
             resultado
