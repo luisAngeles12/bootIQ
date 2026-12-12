@@ -94,6 +94,16 @@ def continuacion_tendencia(minutos, regimen):
         return _salida(nombre, "REGIMEN_INCOMPATIBLE")
     contexto, retroceso, confirmacion = minutos[-22:-2], *minutos[-2:]
     media_previa = sum(v["close"] for v in contexto) / len(contexto)
+    # Experimental structural variant: a closed breach of the prior range
+    # invalidates continuation even when the following candle rebounds.
+    if regimen == "TENDENCIA_ALCISTA":
+        soporte_previo = min(v["low"] for v in contexto)
+        if retroceso["close"] < soporte_previo:
+            return _salida(nombre, "ESTRUCTURA_ALCISTA_INVALIDADA")
+    else:
+        resistencia_previa = max(v["high"] for v in contexto)
+        if retroceso["close"] > resistencia_previa:
+            return _salida(nombre, "ESTRUCTURA_BAJISTA_INVALIDADA")
     if regimen == "TENDENCIA_ALCISTA":
         if (retroceso["close"] < retroceso["open"]
                 and retroceso["low"] <= media_previa
