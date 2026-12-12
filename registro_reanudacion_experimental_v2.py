@@ -12,9 +12,18 @@ def restart_plan(journal, registry, now_ns):
     if journal.root.resolve()!=registry.root or journal.plan!=registry.plan:
         raise ValueError("JOURNAL_REGISTRY_MISMATCH")
     journal.validate(journal.data)
+    journal.plan.position(now_ns)
+    receipts=registry._reconcile(journal,now_ns)
+    return _plan_verified(journal,registry,now_ns,receipts)
+
+def _plan_verified(journal,registry,now_ns,receipts):
+    """Internal: caller has verified receipts under continuously held locks."""
+    if journal.root.resolve()!=registry.root or journal.plan!=registry.plan:
+        raise ValueError("JOURNAL_REGISTRY_MISMATCH")
+    journal.validate(journal.data)
     plan=journal.plan
     position,index=plan.position(now_ns)
-    verified=aggregate(registry._reconcile(journal,now_ns),plan)
+    verified=aggregate(receipts,plan)
     original=deepcopy(journal.data["blocks"])
     proposed=deepcopy(original)
     transitions=[]
