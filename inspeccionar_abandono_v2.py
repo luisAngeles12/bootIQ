@@ -18,7 +18,7 @@ def read_heartbeat(root,now_ns):
     legacy=root.with_name(root.name+".heartbeat.json")
     paths=([legacy] if legacy.exists() or legacy.is_symlink() else [])
     paths.extend(p for p in root.parent.iterdir()
-                 if p.name.startswith(root.name+".heartbeat.")
+                 if p != legacy and p.name.startswith(root.name+".heartbeat.")
                  and p.name.endswith(".json"))
     if not paths:
         return dict(status="ABSENT")
