@@ -20,8 +20,11 @@ def propose(start, *, now):
         raise ValueError("ORIGINAL_HORIZON_MISSED")
     # One attempt: only the bounded single-attempt connected path is validated.
     plan=Plan(start=start,end=start+DAYS*DAY,max_attempts=1)
-    criteria=dict(minimum_sufficient_blocks_per_day=77,
-                  minimum_sufficient_days=15,
+    criteria=dict(minimum_sufficient_blocks_per_day=72,
+                  minimum_sufficient_days=16,
+                  minimum_sufficient_blocks_total=1536,
+                  minimum_raw_minutes=12,
+                  minimum_quality_minutes=10,
                   planned_blocks_per_day=96,
                   planned_days=DAYS,
                   block_seconds=900,
@@ -41,7 +44,7 @@ def propose(start, *, now):
         coverage_certified=False,evaluation_sealed=True,
         blockers=["Extended connected runner not implemented",
                   "Explicit horizon approval required",
-                  "Coverage criteria must be reviewed against existing protocol",
+                  "Coverage integration must pass tests",
                   "No fresh connected unified interruption and continuation test"])
     raw=json.dumps(payload,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
     return dict(payload,proposal_sha256=hashlib.sha256(raw).hexdigest())
