@@ -50,6 +50,30 @@ class EstrategiasContextoFrescoTests(unittest.TestCase):
         self.assertEqual(r["direccion"], "call")
         self.assertFalse(r["operable"])
 
+    def test_continuacion_alcista_rechaza_quiebre_cerrado(self):
+        v = base()
+        v[-2] = vela(22, 102, 99, 98, 102)
+        v[-1] = vela(23, 99, 103, 99, 103)
+        r = continuacion_tendencia(v, "TENDENCIA_ALCISTA")
+        self.assertIsNone(r["direccion"])
+        self.assertEqual(r["razon"], "ESTRUCTURA_ALCISTA_INVALIDADA")
+
+    def test_continuacion_bajista_rechaza_quiebre_cerrado(self):
+        v = base()
+        v[-2] = vela(22, 100, 103, 100, 104)
+        v[-1] = vela(23, 103, 99, 99, 103)
+        r = continuacion_tendencia(v, "TENDENCIA_BAJISTA")
+        self.assertIsNone(r["direccion"])
+        self.assertEqual(r["razon"], "ESTRUCTURA_BAJISTA_INVALIDADA")
+
+    def test_continuacion_bajista_conserva_retroceso_sin_quiebre(self):
+        v = base()
+        v[-2] = vela(22, 100, 102, 100, 103)
+        v[-1] = vela(23, 102, 99, 99, 102)
+        r = continuacion_tendencia(v, "TENDENCIA_BAJISTA")
+        self.assertEqual(r["direccion"], "put")
+        self.assertFalse(r["operable"])
+
     def test_huecos_bloquean_las_tres(self):
         v = base()
         v[-1]["from"] += 60
