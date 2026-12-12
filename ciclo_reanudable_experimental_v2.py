@@ -24,6 +24,12 @@ class ResumableSyntheticCycle(ResumableCoordinator):
             self.closed=True
             raise
 
+    def _produce(self,path,budget,journal,producer):
+        return producer(path,budget)
+
+    def _can_mark_failed(self):
+        return True
+
     def _step(self,usage,producer):
         j=self._journal()
         v=self.verifier
@@ -57,7 +63,7 @@ class ResumableSyntheticCycle(ResumableCoordinator):
                      reason="SYNTHETIC_RESUME_STARTED")
         j._commit(v.blocks+[running])
         try:
-            report=producer(path,budget)
+            report=self._produce(path,budget,j,producer)
             if report["status"]!="ACCEPTED":
                 raise ValueError("SUPERVISOR_REJECTED")
             fresh=self._journal()
@@ -83,6 +89,8 @@ class ResumableSyntheticCycle(ResumableCoordinator):
             return dict(result,status="OFFLINE_SYNTHETIC_RESUME_RECORDED",index=index)
         except Exception:
             # Never overwrite a changed or already committed journal.
+            if not self._can_mark_failed():
+                raise
             fresh=self._journal()
             if fresh.data==j.data and fresh.data["blocks"][-1]["state"]=="RUNNING":
                 fresh.fail(index,"SYNTHETIC_RESUME_UNVERIFIED")
