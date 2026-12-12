@@ -111,5 +111,55 @@ class ResumedCycleTests(unittest.TestCase):
             with self.cycle():
                 pass
 
+    def test_single_verification_and_independent_final(self):
+        with patch.object(EvidenceRegistry,"_verified",autospec=True,
+                          side_effect=lambda reg,i,s,t:self.evidence(i,s,t)) as check:
+            with self.cycle() as engine:
+                self.now=self.at(2)
+                engine.record_elapsed_missed()
+                engine.step(usage=self.usage,synthetic_supervisor=self.producer)
+                self.assertEqual(check.call_count,1)
+                self.now=self.at(4)
+                engine.record_elapsed_missed()
+                engine.finalize()
+                self.assertEqual(check.call_count,2)
+
+    def test_deadline_crossed_during_verification(self):
+        def slow(reg,i,s,t):
+            self.now=self.plan.bounds(i)[1]*10**9
+            return self.evidence(i,s,t)
+        with patch.object(EvidenceRegistry,"_verified",autospec=True,side_effect=slow):
+            with self.cycle() as engine:
+                self.now=self.at(2)
+                engine.record_elapsed_missed()
+                with self.assertRaisesRegex(ValueError,"TERMINAL_DEADLINE_EXPIRED"):
+                    engine.step(usage=self.usage,synthetic_supervisor=self.producer)
+        self.assertEqual(Journal(self.root,self.plan).data["blocks"][-1]["state"],"FAILED")
+        self.assertTrue((self.root/"block_0002").exists())
+
+    def test_terminal_clock_reversal(self):
+        def reversed_clock(reg,i,s,t):
+            self.now=self.at(i)-10**9
+            return self.evidence(i,s,t)
+        with patch.object(EvidenceRegistry,"_verified",autospec=True,side_effect=reversed_clock):
+            with self.cycle() as engine:
+                self.now=self.at(2)
+                engine.record_elapsed_missed()
+                with self.assertRaisesRegex(ValueError,"TERMINAL_CLOCK_REVERSED"):
+                    engine.step(usage=self.usage,synthetic_supervisor=self.producer)
+        self.assertEqual(Journal(self.root,self.plan).data["blocks"][-1]["state"],"FAILED")
+
+    def test_mutation_during_verification_rejected(self):
+        def corrupt(reg,i,s,t):
+            (self.root/f"block_{i:04d}"/s/"synthetic.txt").write_bytes(b"changed")
+            return self.evidence(i,s,t)
+        with patch.object(EvidenceRegistry,"_verified",autospec=True,side_effect=corrupt):
+            with self.cycle() as engine:
+                self.now=self.at(2)
+                engine.record_elapsed_missed()
+                with self.assertRaisesRegex(ValueError,"SNAPSHOT_CHANGED"):
+                    engine.step(usage=self.usage,synthetic_supervisor=self.producer)
+        self.assertEqual(Journal(self.root,self.plan).data["blocks"][-1]["state"],"FAILED")
+
 if __name__=="__main__":
     unittest.main()
