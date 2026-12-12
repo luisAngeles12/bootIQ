@@ -38,6 +38,13 @@ class ConciliacionMonetariaFase7Tests(unittest.TestCase):
                 obtenido = operaciones.obtener_resultado_operacion(self._op())
                 self.assertEqual(obtenido, esperado)
 
+    def test_nonfinite_settlement_is_not_a_closed_trade(self):
+        for raw in (float("nan"), float("inf"), float("-inf"), "NaN"):
+            with self.subTest(raw=raw), patch.object(
+                operaciones, "check_win_v3_con_timeout", return_value=raw
+            ):
+                self.assertIsNone(operaciones.obtener_resultado_operacion(self._op()))
+
     def test_fallback_usa_solo_posicion_cerrada_con_id_coincidente(self):
         iq = Mock()
         iq.get_position_history_v2.return_value = (True, {
