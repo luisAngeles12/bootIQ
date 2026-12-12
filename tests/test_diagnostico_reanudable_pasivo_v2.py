@@ -31,8 +31,8 @@ class DiagnosticTests(unittest.TestCase):
         self.stack.enter_context(patch.object(d.time,"time_ns",lambda:self.now))
         self.stack.enter_context(patch.object(d.time,"sleep",side_effect=self.sleep))
         original=passive.PassiveResumeCycle
-        def cycle(root,plan):
-            engine=original(root,plan)
+        def cycle(root,plan,**kwargs):
+            engine=original(root,plan,**kwargs)
             engine.lock_path=self.lock
             return engine
         self.stack.enter_context(patch.object(d,"PassiveResumeCycle",side_effect=cycle))
@@ -52,6 +52,7 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(r["failed_blocks"],1)
         self.assertEqual(r["missed_blocks"],3)
         self.assertEqual(r["new_blocks"],[])
+        self.assertEqual(r["recovery"]["status"],"OFFLINE_UNIFIED_RECOVERY_ONLY")
         self.assertEqual(Journal(self.root,self.plan).plan,self.plan)
         self.assertFalse(r["authorizes_trades"])
         self.assertFalse(r["authorizes_learning"])
