@@ -9,7 +9,6 @@ from pathlib import Path
 from bloqueo_intravela_v2 import CaptureLock, DEFAULT_LOCK
 from plan_captura_desarrollo_v2 import Plan
 from registro_captura_desarrollo_v2 import Journal
-from persistir_reanudacion_experimental_v2 import persist
 from ciclo_reanudable_pasivo_v2 import PassiveResumeCycle
 from heartbeat_diagnostico_v2 import Heartbeat
 from heartbeat_periodico_v2 import PeriodicHeartbeat
@@ -37,9 +36,9 @@ def diagnostic(root,*,start=None,resume_sha256=None):
             if not 0<delta<=900*NS:
                 raise ValueError("START_MUST_BE_NEXT_FUTURE_INTERVAL")
             Journal(root,plan)
+            expected_digest=hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()
         recovery=None
         expected_target=0
-        expected_digest=hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()
     else:
         path=root/"progress.json"
         if not path.is_file() or path.is_symlink():
@@ -47,16 +46,19 @@ def diagnostic(root,*,start=None,resume_sha256=None):
         plan=Plan(**json.loads(path.read_text(encoding="utf-8"))["plan"])
         if plan!=Plan(start=plan.start,end=plan.start+3600,max_attempts=1) or plan.start%900:
             raise ValueError("FOUR_BLOCK_DIAGNOSTIC_REQUIRED")
-        recovery=persist(root,now_ns=time.time_ns(),expected_progress_sha256=resume_sha256)
-        expected_target=recovery["next_future_index"]
-        expected_digest=recovery["progress_sha256"]
+        recovery=None
+        expected_target=None
+        expected_digest=None
     # Each invocation owns a distinct informational heartbeat outside the dataset.
     # Prior heartbeat files remain untouched.
-    with PassiveResumeCycle(root,plan) as engine:
-        if hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()!=expected_digest:
-            raise ValueError("JOURNAL_CHANGED_BEFORE_COORDINATOR")
-        if engine.target!=expected_target:
-            raise ValueError("RESUME_TARGET_CHANGED")
+    with PassiveResumeCycle(root,plan,resume_sha256=resume_sha256) as engine:
+        if resume_sha256 is not None:
+            recovery=engine.recovery
+        else:
+            if hashlib.sha256((root/"progress.json").read_bytes()).hexdigest()!=expected_digest:
+                raise ValueError("JOURNAL_CHANGED_BEFORE_COORDINATOR")
+            if engine.target!=expected_target:
+                raise ValueError("RESUME_TARGET_CHANGED")
         worker=PeriodicHeartbeat(Heartbeat(root.with_name(root.name+".heartbeat."+uuid.uuid4().hex+".json")),interval=10)
         worker.start()
         finished=False
