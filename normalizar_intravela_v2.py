@@ -29,6 +29,15 @@ class Annotator:
 
     def add(self,row):
         r=deepcopy(row)
+        r["quality"]=self._quality(r)
+        return r
+
+    def verify_quality(self,row,expected):
+        """Recompute quality from a decoded JSON row without copying its payload."""
+        if self._quality(row)!=expected:
+            raise ValueError("ANNOTATION_MISMATCH")
+
+    def _quality(self,r):
         if r["schema"]!=VERSION or r["status"]!="DEVELOPMENT_ONLY" or r["session"]!=self.session:
             raise ValueError("INVALID_SESSION")
         seq,mono,recv=r["sequence"],r["monotonic_ns"],r["receive_ns"]
@@ -50,7 +59,7 @@ class Annotator:
         duplicate=first is not None
         out_of_order=ns is not None and previous is not None and ns<previous
         same_time=ns is not None and ns==previous
-        r["quality"]=dict(timestamp_unit_candidate=unit,event_ns_candidate=ns,
+        quality=dict(timestamp_unit_candidate=unit,event_ns_candidate=ns,
                           clock_difference_ns=recv-ns if ns is not None else None,
                           duplicate_in_cache=duplicate,duplicate_of_sequence=first,
                           out_of_order=out_of_order,same_as_highwater_timestamp=same_time)
@@ -70,7 +79,7 @@ class Annotator:
         self.counts["out_of_order"]+=out_of_order
         self.counts["unresolved_timestamp"]+=unit is None
         self.counts["unit:"+channel+":"+str(unit)]+=1
-        return r
+        return quality
 
     def report(self):
         return dict(session=self.session,capacity=self.capacity,counts=dict(self.counts),
