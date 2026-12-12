@@ -82,9 +82,30 @@ class ResumableSyntheticCycle(ResumableCoordinator):
             before=snapshot(path)
             evidence=self.registry._verified(index,paths[0].name,stamp)
             require_unchanged(before,snapshot(path))
-            aggregate(v.receipts+[(index,deepcopy(evidence))],plan)
+            # Same lock lifetime: reuse the locally verified receipt, never an
+            # external cache. Validate all prospective state before persistence.
+            receipts=v.receipts+[(index,deepcopy(evidence))]
+            summary=aggregate(receipts,plan)
+            j.validate_evidence(index,evidence)
+            v._check_recent()
+            require_unchanged(before,snapshot(path))
+            if self._journal().data!=j.data:
+                raise ValueError("RUNNING_JOURNAL_CHANGED")
+            stamp=self.now()
+            if plan.position(stamp)!=("WITHIN",index):
+                raise ValueError("TERMINAL_DEADLINE_EXPIRED")
+            if stamp<evidence["last_receive_ns"]:
+                raise ValueError("TERMINAL_CLOCK_REVERSED")
             j.complete(index,evidence)
-            result=v.advance(j,stamp)
+            # A committed block remains durable even if this process stops.
+            # Independent final reconciliation still reads every COMPLETE.
+            require_unchanged(before,snapshot(path))
+            if self._journal().data!=j.data:
+                raise ValueError("PERSISTED_COMPLETE_MISMATCH")
+            v.blocks.append(deepcopy(j.data["blocks"][-1]))
+            v.snapshots[index]=before
+            v.receipts=receipts
+            result=v._report("PROVISIONAL_SPARSE_INCREMENTAL_ONLY",summary)
             self.target=index+1 if index+1<plan.count else None
             return dict(result,status="OFFLINE_SYNTHETIC_RESUME_RECORDED",index=index)
         except Exception:
