@@ -3,7 +3,6 @@ from pathlib import Path
 import hashlib
 from copy import deepcopy
 from almacenar_intravela_v2 import atomic_json
-from recursos_captura_desarrollo_v2 import preflight
 import shutil
 from plan_c8_propuesto_v2 import propose
 from plan_captura_desarrollo_v2 import Plan
@@ -31,9 +30,14 @@ def prepare(root,proposal,*,now_ns,lock_path,usage=shutil.disk_usage):
     with CaptureLock(lock_path.with_name(".intravela_v2.supervisor.lock")), CaptureLock(lock_path), CaptureLock(root.with_name(root.name+".coordinator.lock")):
         if root.exists():
             raise ValueError("NEW_OFFLINE_ROOT_REQUIRED")
+        free=usage(root.parent).free
+        required=plan.max_attempts*plan.max_session_bytes+2*1024*1024
+        if type(free) is not int or free<plan.min_free_bytes+required:
+            raise RuntimeError("FREE_DISK_RESERVE")
         j=Journal(root,plan)
-        preflight(root,plan,usage=usage)
         atomic_json(root/"c8_proposal.json",proposal)
+        j.data=dict(j.data,c8_proposal_sha256=proposal["proposal_sha256"])
+        j._commit(j.data["blocks"])
         return hashlib.sha256(j.path.read_bytes()).hexdigest()
 
 class C8OfflineCoordinator(UnifiedOfflineCycle):
@@ -53,7 +57,10 @@ class C8OfflineCoordinator(UnifiedOfflineCycle):
             raise ValueError("C8_PROPOSAL_REQUIRED")
         if json.loads(path.read_text(encoding="utf-8"))!=self.proposal:
             raise ValueError("C8_PERSISTED_PROPOSAL_MISMATCH")
-        return super()._journal()
+        j=super()._journal()
+        if j.data.get("c8_proposal_sha256")!=self.proposal["proposal_sha256"]:
+            raise ValueError("C8_JOURNAL_BINDING_MISMATCH")
+        return j
 
     def step(self,*args,**kwargs):
         raise RuntimeError("C8_CAPTURE_NOT_AUTHORIZED")
