@@ -9,37 +9,58 @@ from almacenar_intravela_v2 import verify, open_segment
 from contexto_mercado_fresco import consolidar_minutos
 
 def reconstruir(rows):
-    segundos=defaultdict(dict)
+    """Coverage-only reconstruction using observed boundary updates.
+    Reject conflicting seconds; never infer broker settlement or decision availability.
+    """
+    grupos=defaultdict(lambda: defaultdict(list))
     limites={}
+    ns1=10**9
     for r in rows:
         if r.get("channel")!="candles-generated":
             continue
         q=r["quality"]
         ns=q["event_ns_candidate"]
         asset=r["asset"]
-        c=r["payload"]["candles"].get("1")
+        c=r["payload"].get("candles",{}).get("1")
         if type(ns) is not int or not isinstance(c,dict):
             continue
         t=c.get("from")
-        if type(t) is not int or c.get("to")!=t+1 or ns//10**9!=t:
+        if type(t) is not int or c.get("to")!=t+1:
+            continue
+        # Only the observed boundary interval, not arbitrary late updates.
+        if not t*ns1<=ns<(t+2)*ns1:
             continue
         lo,hi=limites.get(asset,(ns,ns))
         limites[asset]=(min(lo,ns),max(hi,ns))
         if q.get("out_of_order") or q.get("duplicate_in_cache"):
             continue
-        o,h,l,z=(float(v) for v in (c["open"],c["max"],c["min"],r["payload"]["value"]))
+        try:
+            o,h,l,z=(float(v) for v in (c["open"],c["max"],c["min"],r["payload"]["value"]))
+        except (KeyError,TypeError,ValueError):
+            continue
         if not all(isfinite(v) for v in (o,h,l,z)) or not l<=min(o,z)<=max(o,z)<=h:
             continue
-        prev=segundos[asset].get(t)
-        if prev is not None and ns<=prev[0]:
-            continue
-        segundos[asset][t]=(ns,dict({"from":t},open=o,max=h,min=l,close=z))
+        grupos[asset][t].append((ns,r["monotonic_ns"],o,h,l,z))
     out={}
-    for asset,series in segundos.items():
+    for asset,series in grupos.items():
+        segundos={}
+        for t,updates in series.items():
+            intra=[x for x in updates if x[0]<(t+1)*ns1]
+            final=[x for x in updates if x[0]>=(t+1)*ns1]
+            # A boundary observation is required; no forward fill.
+            if not final:
+                continue
+            # Multiple distinct boundary observations are ambiguous.
+            if len({x[2:] for x in final})!=1:
+                continue
+            last=max(final,key=lambda x:(x[0],x[1]))
+            if any(x[1]>=last[1] or x[2]!=last[2] or x[3]>last[3] or x[4]<last[4] for x in intra):
+                continue
+            _,_,o,h,l,z=last
+            segundos[t]=dict({"from":t},open=o,max=h,min=l,close=z)
         lo,hi=limites[asset]
-        # Exclude boundary minutes; require observation after each minute.
-        bars=consolidar_minutos({t:v for t,(_,v) in series.items()})
-        out[asset]=[b for b in bars if b["from"]*10**9>=lo and b["end"]*10**9<=hi]
+        bars=consolidar_minutos(segundos)
+        out[asset]=[b for b in bars if b["from"]*ns1>=lo and b["end"]*ns1<=hi]
     return out
 
 def cobertura(bars):
