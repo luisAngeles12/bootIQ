@@ -40,7 +40,7 @@ def reconstruir(rows):
             continue
         if not all(isfinite(v) for v in (o,h,l,z)) or not l<=min(o,z)<=max(o,z)<=h:
             continue
-        grupos[asset][t].append((ns,r["monotonic_ns"],o,h,l,z))
+        grupos[asset][t].append((ns,r["monotonic_ns"],o,h,l,z,r.get("sequence")))
     out={}
     for asset,series in grupos.items():
         segundos={}
@@ -51,12 +51,17 @@ def reconstruir(rows):
             if not final:
                 continue
             # Multiple distinct boundary observations are ambiguous.
-            if len({x[2:] for x in final})!=1:
+            if len({x[2:6] for x in final})!=1:
                 continue
-            last=max(final,key=lambda x:(x[0],x[1]))
-            if any(x[1]>=last[1] or x[2]!=last[2] or x[3]>last[3] or x[4]<last[4] for x in intra):
+            last=max(final,key=lambda x:(x[0],x[1],x[6] if type(x[6]) is int else -1))
+            def anterior(x):
+                if x[1]!=last[1]:
+                    return x[1]<last[1]
+                return (type(x[6]) is int and type(last[6]) is int
+                        and 0<x[6]<last[6])
+            if any(not anterior(x) or x[2]!=last[2] or x[3]>last[3] or x[4]<last[4] for x in intra):
                 continue
-            _,_,o,h,l,z=last
+            _,_,o,h,l,z,_=last
             segundos[t]=dict({"from":t},open=o,max=h,min=l,close=z)
         lo,hi=limites[asset]
         bars=consolidar_minutos(segundos)
