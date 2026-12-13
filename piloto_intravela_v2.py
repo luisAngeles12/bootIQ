@@ -8,7 +8,7 @@ from pathlib import Path
 from math import isfinite
 from collections import Counter
 from almacenar_intravela_v2 import verify,atomic_json,open_segment
-from recibir_intravela_v2 import capture,ACTIVOS
+from recibir_intravela_v2 import capture,ACTIVOS,validate_duration
 from esquema_intravela_v2 import SIZES
 from bloqueo_intravela_v2 import CaptureLock
 from recursos_disco_intravela_v2 import DiskBudget,MIB,GIB
@@ -50,7 +50,8 @@ def audit(path,initial,final):
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
-def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budget=None):
+def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budget=None,extended=False):
+    validate_duration(seconds,extended=extended,compression_level=compression_level,disk_budget=disk_budget)
     if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     root=Path(root)
@@ -68,7 +69,7 @@ def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budge
             raise RuntimeError("INVALID_BALANCE")
         if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("SESSION_LOST_BEFORE_CAPTURE")
-        options={}
+        options={"extended":True} if extended else {}
         if compression_level is not None:
             options["compression_level"]=compression_level
         if disk_budget is not None:
@@ -105,6 +106,7 @@ def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budge
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=int,default=300)
+    p.add_argument("--extended",action="store_true",help="Standalone research capture only; requires gzip and disk budget")
     p.add_argument("--root",default="data_intravela_piloto_v2")
     p.add_argument("--gzip-level",type=int,choices=range(1,10))
     p.add_argument("--min-free-mib",type=int,default=2048)
@@ -116,12 +118,13 @@ def main():
     resume=(args.resume_root,args.resume_index,args.resume_sha256)
     if any(v is not None for v in resume) and not all(v is not None for v in resume):
         raise ValueError("INCOMPLETE_RESUME_ADMISSION")
-    if not 10<=args.seconds<=900:
-        raise ValueError("INVALID_DURATION")
+    if args.extended and any(v is not None for v in resume):
+        raise ValueError("EXTENDED_RESUME_FORBIDDEN")
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     budget=DiskBudget(min_free=args.min_free_mib*MIB,max_session=args.max_session_mib*MIB)
+    validate_duration(args.seconds,extended=args.extended,compression_level=args.gzip_level,disk_budget=budget)
     with CaptureLock():
         if args.resume_root is not None:
             from validar_admision_piloto_reanudable_v2 import validate_admission
