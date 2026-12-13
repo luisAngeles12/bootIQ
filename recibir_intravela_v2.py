@@ -98,8 +98,16 @@ class Receiver:
                     timing=self.timing.report(),
                     authorizes_trades=False,authorizes_learning=False)
 
-def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_budget=None):
-    if type(seconds) is not int or not 10<=seconds<=900 or iq.get_balance_mode()!="PRACTICE":
+def validate_duration(seconds, *, extended=False, compression_level=None, disk_budget=None):
+    if type(extended) is not bool or type(seconds) is not int or not 10<=seconds<=(3600 if extended else 900):
+        raise ValueError("INVALID_DURATION")
+    if extended and (type(compression_level) is not int or not 1<=compression_level<=9 or not isinstance(disk_budget,DiskBudget)):
+        raise ValueError("EXTENDED_REQUIRES_COMPRESSION_AND_DISK_BUDGET")
+
+
+def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_budget=None,extended=False):
+    validate_duration(seconds,extended=extended,compression_level=compression_level,disk_budget=disk_budget)
+    if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_CAPTURE_REQUIRED")
     codes=iq.get_all_ACTIVES_OPCODE()
     if any(a not in codes for a in ACTIVOS):
