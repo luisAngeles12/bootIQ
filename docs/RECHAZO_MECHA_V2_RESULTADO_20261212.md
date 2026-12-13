@@ -52,3 +52,9 @@ Sesion: `pilot_01b87f677eff4265993ddc5ca84ef322`.
 - El volumen de velas de un segundo continuo siendo cero en todos los activos.
 
 Esta captura demuestra disponibilidad y continuidad observada durante 15 minutos. No demuestra rentabilidad, fills, latencia de ejecucion, payout realizado ni ventaja predictiva. No autoriza operaciones ni aprendizaje.
+
+## Reconciliacion con cierres posteriores
+
+Se agrego `reconciliar_resultados_intravela_v2.py` para reconstruir velas de un minuto dentro de la captura sellada y medir cierres posteriores de forma offline.
+
+Para la sesion `pilot_01b87f677eff4265993ddc5ca84ef322`, BASE, MECHA V1 y MECHA V2 produjeron cero senales. No hay resultados binarios ni PnL observables en esta ventana. Esto demuestra ausencia de cobertura bajo las reglas actuales, no ausencia de ventaja ni desventaja.
