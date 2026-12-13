@@ -70,5 +70,41 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(cobertura(bars(rows)),
             {"minutos":2,"max_contiguos":1,"ventanas_24_mas_1":0})
 
+    def tied_rows(self, sequence):
+        rows=fixture()
+        rows[10]["sequence"]=100
+        previous=row(69,NS//2,mono=70*NS,h=11,z=10)
+        if sequence is not None:
+            previous["sequence"]=sequence
+        return rows+[previous]
+
+    def test_tie_previous_sequence(self):
+        self.assertEqual(len(bars(self.tied_rows(99))),1)
+
+    def test_tie_later_sequence(self):
+        self.assertEqual(bars(self.tied_rows(101)),[])
+
+    def test_tie_equal_sequence(self):
+        self.assertEqual(bars(self.tied_rows(100)),[])
+
+    def test_tie_missing_sequence(self):
+        self.assertEqual(bars(self.tied_rows(None)),[])
+
+    def test_tie_invalid_sequence(self):
+        for seq in (0,-1,True,"99"):
+            self.assertEqual(bars(self.tied_rows(seq)),[])
+
+    def test_tie_inconsistent_price(self):
+        rows=self.tied_rows(99)
+        rows[-1]["payload"]["candles"]["1"]["max"]=13
+        self.assertEqual(bars(rows),[])
+
+    def test_identical_boundary_prices_distinct_sequences(self):
+        rows=fixture()
+        rows[10]["sequence"]=100
+        duplicate=row(69)
+        duplicate["sequence"]=101
+        self.assertEqual(len(bars(rows+[duplicate])),1)
+
 if __name__ == "__main__":
     unittest.main()
