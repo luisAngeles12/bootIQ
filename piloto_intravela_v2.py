@@ -145,7 +145,7 @@ def main():
                 raise RuntimeError("NO_CONNECTION")
             if estado.balance_inicial is None:
                 raise RuntimeError("NO_BOOTSTRAP_BALANCE")
-            report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level,disk_budget=budget)
+            report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level,disk_budget=budget,extended=args.extended)
             print(json.dumps(report,indent=2,allow_nan=False))
             if report["status"]!="PILOT_ACCEPTED":
                 raise SystemExit(1)
