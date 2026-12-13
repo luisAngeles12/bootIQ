@@ -31,3 +31,24 @@ La hipotesis V2 queda conservada exclusivamente en modo sombra. No cambia vetos 
 Se dispone de capturas desarrollo selladas y cinco activos en registros V2. Una captura completa de disponibilidad contiene 4792 registros, 295 timeSync y 4497 eventos de velas, sin duplicados ni timestamps fuera de orden segun su anotacion. No representa captura conectada C8 prolongada ni prueba predictiva.
 
 Las capturas no contienen volumen distinto de cero en las velas de un segundo disponibles. Por ello no existe evidencia local suficiente para inferir presion compradora/vendedora u absorcion. Bid/ask permiten estudiar spread y precio observado, pero no eliminan los problemas de latencia, ejecucion ni payout.
+
+## Captura PRACTICE C8 prolongada realizada
+
+Sesion: `pilot_01b87f677eff4265993ddc5ca84ef322`.
+
+- Duracion observada: 900.1101232 segundos.
+- Estados sellados: PRACTICE, sin trades y sin learning.
+- Balance inicial/final: 8398.5 / 8398.5.
+- Registros escritos: 14602.
+- Eventos de velas: 13714.
+- TimeSync: 888.
+- Sin duplicados ni timestamps fuera de orden segun la anotacion.
+- Segmentos: 2 comprimidos; 19488657 bytes almacenados contra 1515016 bytes comprimidos.
+- Cobertura por activo: AUDUSD 2039, EURUSD 2969, GBPUSD 2386, USDINR 3030, USDJPY 3290.
+- Span recibido: 899.593 segundos.
+- Intervalo mediano global: 0.016 segundos; p95: 0.204; p99: 0.360; maximo: 4.875.
+- Pausas simultaneas superiores a 5 segundos: 0.
+- La auditoria de relojes no establece latencia absoluta ni sincronizacion verificada.
+- El volumen de velas de un segundo continuo siendo cero en todos los activos.
+
+Esta captura demuestra disponibilidad y continuidad observada durante 15 minutos. No demuestra rentabilidad, fills, latencia de ejecucion, payout realizado ni ventaja predictiva. No autoriza operaciones ni aprendizaje.
