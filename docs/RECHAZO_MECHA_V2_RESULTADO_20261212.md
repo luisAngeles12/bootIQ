@@ -25,3 +25,9 @@ V2 obtiene WR binario combinado de 57.14% y PnL positivo solo al 83% por 0.32 un
 Pruebas locales: trece pruebas V1/V2 aprobadas. El comparador completo ejecuta BASE, V1 y V2 sobre 71,070 velas locales distribuidas en diez activos/archivos. La cobertura V2 fue extremadamente baja: tres senales en investigacion y cuatro en desarrollo.
 
 La hipotesis V2 queda conservada exclusivamente en modo sombra. No cambia vetos SUCIO/CAOTICO, TOP20, MAX_OPERACIONES_ABIERTAS, expiraciones, protecciones temporales, memoria productiva ni codigo operativo.
+
+## Evidencia intravela disponible
+
+Se dispone de capturas desarrollo selladas y cinco activos en registros V2. Una captura completa de disponibilidad contiene 4792 registros, 295 timeSync y 4497 eventos de velas, sin duplicados ni timestamps fuera de orden segun su anotacion. No representa captura conectada C8 prolongada ni prueba predictiva.
+
+Las capturas no contienen volumen distinto de cero en las velas de un segundo disponibles. Por ello no existe evidencia local suficiente para inferir presion compradora/vendedora u absorcion. Bid/ask permiten estudiar spread y precio observado, pero no eliminan los problemas de latencia, ejecucion ni payout.
