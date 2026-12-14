@@ -104,7 +104,7 @@ def quote_diagnostics(current, outcome):
         event_offset_ns=entry["event_ns"]-start)
 
 
-def reconciliar(path):
+def reconciliar(path, *, observed_proxy=False):
     m, velas = construir_velas(path)
     totals = defaultdict(Counter)
     coverage = Counter()
@@ -112,6 +112,8 @@ def reconciliar(path):
     receipt_diagnostics = Counter()
     quote_counts = Counter()
     quote_offsets = []
+    reasons = defaultdict(Counter)
+    evaluated = Counter()
     for asset, bars in velas.items():
         for i in range(24, len(bars)):
             current = bars[i-24:i]
@@ -132,15 +134,35 @@ def reconciliar(path):
             if regime in ("SUCIO", "CAOTICO"):
                 coverage["blocked_regime"] += 1
                 continue
-            # M1 reconstruction is retrospective; availability at outcome open is not certified.
-            coverage["blocked_causal_unverified"] += 1
-            continue
+            if not observed_proxy or status!="observed_reference_only":
+                coverage["blocked_causal_unverified"] += 1
+                continue
+            coverage["proxy_windows"] += 1
+            history=[{k:b[k] for k in ("from","end","open","high","low","close")} for b in current]
+            detectors=(("BASE",rechazo_zona(history,regime)),
+                       ("MECHA_V1",rechazo_mecha(history)),
+                       ("MECHA_V2",rechazo_mecha_v2(history)))
+            delta=outcome["close_observation"]["value"]-outcome["entry_observation"]["value"]
+            for name,result in detectors:
+                evaluated[name]+=1
+                reasons[name][result["razon"]]+=1
+                direction=result["direccion"]
+                if direction is None:
+                    reasons[name]["NO_SIGNAL"]+=1
+                    continue
+                if direction not in ("call","put") or result.get("operable") is not False:
+                    raise ValueError("UNEXPECTED_DETECTOR_OUTPUT")
+                label="FLAT" if delta==0 else "WIN" if (delta>0)==(direction=="call") else "LOSS"
+                for key in (name,name+":"+direction,name+":"+asset):
+                    totals[key][label]+=1
     return {
         "session": m["session"],
         "capture_state": m["capture_state"],
         "authorizes_trades": m["authorizes_trades"],
         "authorizes_learning": m["authorizes_learning"],
-        "evaluation_status": "BLOCKED_CAUSAL_UNVERIFIED",
+        "evaluation_status": "OBSERVED_DIRECTIONAL_PROXY_ONLY" if observed_proxy else "BLOCKED_CAUSAL_UNVERIFIED",
+        "proxy_windows": coverage["proxy_windows"],
+        "detector_diagnostics": {n: {"evaluated": evaluated[n], "signals": sum(totals[n].values()), "no_signal": reasons[n]["NO_SIGNAL"], "reasons": {k:v for k,v in reasons[n].items() if k!="NO_SIGNAL"}} for n in ("BASE","MECHA_V1","MECHA_V2")},
         "coverage": {k: coverage[k] for k in ("contiguous_windows", "blocked_regime", "blocked_causal_unverified")},
         "regimes": dict(regimes),
         "quote_diagnostics": {k: quote_counts[k] for k in ("history_unverified", "missing_quote", "invalid_quote_order", "observed_reference_only", "opening_matches", "opening_differs", "direction_changed")},
@@ -150,7 +172,9 @@ def reconciliar(path):
             "Intravel candle close reconstructed from observed value, not broker settlement",
             "No fills, payouts, commissions or binary outcome certificates",
             "Only evidence within the capture is reconciled",
-            "No detector scoring until history availability and entry reference are verified",
+            "Default scoring remains sealed; explicit proxy uses observed quotes only",
+            "Proxy assumes instantaneous detector computation; retrospective selection and overlapping windows limit inference",
+            "WIN LOSS WR and PNL fields are directional labels and hypothetical arithmetic, not broker results",
             "Receipt order is diagnostic only; first observed update does not certify an entry at minute open",
             "Quote comparison is descriptive only; no execution latency or settlement verified",
         ],
@@ -177,8 +201,9 @@ def reconciliar(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session")
+    parser.add_argument("--observed-proxy", action="store_true", help="Offline directional research only; no execution certification")
     args = parser.parse_args()
-    print(json.dumps(reconciliar(args.session), indent=2, allow_nan=False))
+    print(json.dumps(reconciliar(args.session, observed_proxy=args.observed_proxy), indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
