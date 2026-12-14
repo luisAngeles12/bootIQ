@@ -8,7 +8,7 @@ from math import isfinite
 from almacenar_intravela_v2 import verify, open_segment
 from contexto_mercado_fresco import consolidar_minutos
 
-def reconstruir(rows):
+def reconstruir(rows, *, receipt_metadata=False):
     """Coverage-only reconstruction using observed boundary updates.
     Reject conflicting seconds; never infer broker settlement or decision availability.
     """
@@ -40,10 +40,12 @@ def reconstruir(rows):
             continue
         if not all(isfinite(v) for v in (o,h,l,z)) or not l<=min(o,z)<=max(o,z)<=h:
             continue
-        grupos[asset][t].append((ns,r["monotonic_ns"],o,h,l,z,r.get("sequence")))
+        grupos[asset][t].append((ns,r["monotonic_ns"],o,h,l,z,r.get("sequence"),r.get("receive_ns")))
     out={}
     for asset,series in grupos.items():
         segundos={}
+        receipts={}
+        openings={}
         for t,updates in series.items():
             intra=[x for x in updates if x[0]<(t+1)*ns1]
             final=[x for x in updates if x[0]>=(t+1)*ns1]
@@ -61,11 +63,22 @@ def reconstruir(rows):
                         and 0<x[6]<last[6])
             if any(not anterior(x) or x[2]!=last[2] or x[3]>last[3] or x[4]<last[4] for x in intra):
                 continue
-            _,_,o,h,l,z,_=last
+            _,_,o,h,l,z,_,_=last
             segundos[t]=dict({"from":t},open=o,max=h,min=l,close=z)
+            if receipt_metadata:
+                def valid(x):
+                    return all(type(x[i]) is int and x[i]>=0 for i in (1,6,7)) and x[6]>0
+                if all(valid(x) for x in updates):
+                    receipts[t]=max((x[1],x[6]) for x in updates)
+                    openings[t]=min((x[1],x[6]) for x in updates)
         lo,hi=limites[asset]
         bars=consolidar_minutos(segundos)
         out[asset]=[b for b in bars if b["from"]*ns1>=lo and b["end"]*ns1<=hi]
+        if receipt_metadata:
+            for b in out[asset]:
+                ts=range(b["from"],b["end"])
+                b["receipt_ready"]=max(receipts[t] for t in ts) if all(t in receipts for t in ts) else None
+                b["first_second_observed"]=openings.get(b["from"])
     return out
 
 def cobertura(bars):
