@@ -51,5 +51,35 @@ class CausalTests(unittest.TestCase):
         self.assertEqual(r["evaluation_status"],"BLOCKED_CAUSAL_UNVERIFIED")
         self.assertTrue(all(v["WR"] is None for v in r["totals"].values()))
 
+    def test_quote_metadata_preserves_ohlc(self):
+        rows=[row(t) for t in range(59,120)]
+        tagged=reconstruir(rows,quote_metadata=True)["A"][0]
+        self.assertEqual(tagged["entry_observation"]["value"],11)
+        self.assertEqual(tagged["close_observation"]["value"],11)
+        self.assertEqual(tagged["entry_observation"]["sequence"],61)
+        self.assertEqual(tagged["close_observation"]["sequence"],120)
+        base=reconstruir(rows)["A"][0]
+        self.assertEqual({k:tagged[k] for k in base},base)
+
+    def test_quote_comparison_and_order(self):
+        from reconciliar_resultados_intravela_v2 import quote_diagnostics
+        def q(v,event,seq):
+            return dict(value=v,event_ns=event,monotonic_ns=seq,sequence=seq,receive_ns=event)
+        current=[dict(receipt_ready=(1,1))]
+        outcome=dict({"from":60},end=120,open=10,close=11,
+                     first_second_observed=(2,2),entry_observation=q(12,61*NS,2),
+                     close_observation=q(11,120*NS,3))
+        status,detail=quote_diagnostics(current,outcome)
+        self.assertEqual(status,"observed_reference_only")
+        self.assertFalse(detail["opening_matches"])
+        self.assertTrue(detail["direction_changed"])
+        outcome["entry_observation"]["value"]=10
+        self.assertTrue(quote_diagnostics(current,outcome)[1]["opening_matches"])
+        outcome["close_observation"]["sequence"]=1
+        self.assertEqual(quote_diagnostics(current,outcome)[0],"invalid_quote_order")
+        outcome["close_observation"]=None
+        self.assertEqual(quote_diagnostics(current,outcome)[0],"missing_quote")
+        self.assertEqual(quote_diagnostics([dict(receipt_ready=(3,3))],outcome)[0],"history_unverified")
+
 if __name__=="__main__":
     unittest.main()
