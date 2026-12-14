@@ -5,6 +5,8 @@ Development-only. It uses no broker settlement, payout, fill or order result.
 import argparse
 import json
 from collections import Counter, defaultdict
+from pathlib import Path
+from auditar_minutos_intravela_v3 import reconstruir
 
 from almacenar_intravela_v2 import verify, open_segment
 from contexto_mercado_fresco import diagnosticar_contexto
@@ -26,30 +28,16 @@ def _candle_close(rows):
 
 
 def construir_velas(path):
-    path = __import__("pathlib").Path(path)
+    path = Path(path)
     m = verify(path)
-    grupos = defaultdict(lambda: defaultdict(list))
-    for segment in m["segments"]:
-        with open_segment(path / segment["file"], "rt") as handle:
-            for line in handle:
-                row = json.loads(line)
-                if row["channel"] != "candles-generated":
-                    continue
-                candle = row["payload"].get("candles", {}).get("1")
-                ns = row["quality"]["event_ns_candidate"]
-                if not isinstance(candle, dict) or ns is None:
-                    continue
-                start = candle.get("from")
-                if type(start) is not int:
-                    continue
-                grupos[row["asset"]][start].append(row)
-    velas = {}
-    for asset, minutos in grupos.items():
-        velas[asset] = [
-            _candle_close(minutos[start])
-            for start in sorted(minutos)
-        ]
-    return m, velas
+    if m.get("capture_state")!="COMPLETE" or m.get("authorizes_trades") is not False or m.get("authorizes_learning") is not False:
+        raise ValueError("UNSAFE_CAPTURE")
+    def rows():
+        for segment in m["segments"]:
+            with open_segment(path / segment["file"], "rt") as handle:
+                for line in handle:
+                    yield json.loads(line)
+    return m, reconstruir(rows())
 
 
 def resumen(counter):
@@ -70,6 +58,8 @@ def resumen(counter):
 def reconciliar(path):
     m, velas = construir_velas(path)
     totals = defaultdict(Counter)
+    coverage = Counter()
+    regimes = Counter()
     for asset, bars in velas.items():
         for i in range(24, len(bars)):
             current = bars[i-24:i]
@@ -77,36 +67,28 @@ def reconciliar(path):
             if any(b["from"] - a["from"] != 60
                    for a, b in zip(current, current[1:] + [outcome])):
                 continue
+            coverage["contiguous_windows"] += 1
             regime = diagnosticar_contexto(current)["estado"]
+            regimes[regime] += 1
             if regime in ("SUCIO", "CAOTICO"):
+                coverage["blocked_regime"] += 1
                 continue
-            detectors = (
-                ("BASE", rechazo_zona(current, regime)),
-                ("MECHA_V1", rechazo_mecha(current)),
-                ("MECHA_V2", rechazo_mecha_v2(current)),
-            )
-            delta = outcome["close"] - outcome["open"]
-            for name, result in detectors:
-                direction = result["direccion"]
-                if not direction:
-                    continue
-                result_name = (
-                    "FLAT" if delta == 0
-                    else "WIN" if (delta > 0) == (direction == "call")
-                    else "LOSS"
-                )
-                totals[name][result_name] += 1
-                totals[name + ":" + direction][result_name] += 1
-                totals[name + ":" + asset][result_name] += 1
+            # M1 reconstruction is retrospective; availability at outcome open is not certified.
+            coverage["blocked_causal_unverified"] += 1
+            continue
     return {
         "session": m["session"],
         "capture_state": m["capture_state"],
         "authorizes_trades": m["authorizes_trades"],
         "authorizes_learning": m["authorizes_learning"],
+        "evaluation_status": "BLOCKED_CAUSAL_UNVERIFIED",
+        "coverage": {k: coverage[k] for k in ("contiguous_windows", "blocked_regime", "blocked_causal_unverified")},
+        "regimes": dict(regimes),
         "limitations": [
             "Intravel candle close reconstructed from observed value, not broker settlement",
             "No fills, payouts, commissions or binary outcome certificates",
             "Only evidence within the capture is reconciled",
+            "No detector scoring until history availability and entry reference are verified",
         ],
         "totals": {
             name: resumen(totals[name])
