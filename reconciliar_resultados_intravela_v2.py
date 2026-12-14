@@ -37,7 +37,7 @@ def construir_velas(path):
             with open_segment(path / segment["file"], "rt") as handle:
                 for line in handle:
                     yield json.loads(line)
-    return m, reconstruir(rows())
+    return m, reconstruir(rows(), receipt_metadata=True)
 
 
 def resumen(counter):
@@ -55,11 +55,28 @@ def resumen(counter):
     }
 
 
+def receipt_order(current, outcome):
+    ready = [b.get("receipt_ready") for b in current]
+    first = outcome.get("first_second_observed")
+    def valid(key):
+        return (isinstance(key, (tuple, list)) and len(key)==2
+                and type(key[0]) is int and key[0]>=0
+                and type(key[1]) is int and key[1]>0)
+    if not ready or not all(valid(k) for k in ready) or not valid(first):
+        return "missing_receipt"
+    latest = max(tuple(k) for k in ready)
+    first = tuple(first)
+    if latest >= first or latest[1] >= first[1]:
+        return "history_not_before_first_observation"
+    return "history_before_first_observation"
+
+
 def reconciliar(path):
     m, velas = construir_velas(path)
     totals = defaultdict(Counter)
     coverage = Counter()
     regimes = Counter()
+    receipt_diagnostics = Counter()
     for asset, bars in velas.items():
         for i in range(24, len(bars)):
             current = bars[i-24:i]
@@ -68,6 +85,7 @@ def reconciliar(path):
                    for a, b in zip(current, current[1:] + [outcome])):
                 continue
             coverage["contiguous_windows"] += 1
+            receipt_diagnostics[receipt_order(current, outcome)] += 1
             regime = diagnosticar_contexto(current)["estado"]
             regimes[regime] += 1
             if regime in ("SUCIO", "CAOTICO"):
@@ -84,11 +102,13 @@ def reconciliar(path):
         "evaluation_status": "BLOCKED_CAUSAL_UNVERIFIED",
         "coverage": {k: coverage[k] for k in ("contiguous_windows", "blocked_regime", "blocked_causal_unverified")},
         "regimes": dict(regimes),
+        "receipt_diagnostics": {k: receipt_diagnostics[k] for k in ("missing_receipt", "history_not_before_first_observation", "history_before_first_observation")},
         "limitations": [
             "Intravel candle close reconstructed from observed value, not broker settlement",
             "No fills, payouts, commissions or binary outcome certificates",
             "Only evidence within the capture is reconciled",
             "No detector scoring until history availability and entry reference are verified",
+            "Receipt order is diagnostic only; first observed update does not certify an entry at minute open",
         ],
         "totals": {
             name: resumen(totals[name])
