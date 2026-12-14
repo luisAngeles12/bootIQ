@@ -37,13 +37,25 @@ def classify(root,returncode):
 
 def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
               total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns,
-              resume_index=None,resume_sha256=None):
-    if type(seconds) is not int or not 10<=seconds<=900:
+              resume_index=None,resume_sha256=None,extended=False,
+              min_free_mib=2048,max_session_mib=512):
+    if type(extended) is not bool or type(seconds) is not int or not 10<=seconds<=(3600 if extended else 900):
         raise ValueError("INVALID_DURATION")
     if type(attempts) is not int or not 1<=attempts<=5:
         raise ValueError("INVALID_ATTEMPTS")
     if total_timeout is not None and (type(total_timeout) is not int or total_timeout < seconds):
         raise ValueError("INVALID_TOTAL_TIMEOUT")
+    extended_args=[]
+    if extended:
+        if resume_index is not None or resume_sha256 is not None:
+            raise ValueError("EXTENDED_RESUME_FORBIDDEN")
+        if total_timeout is None:
+            raise ValueError("EXTENDED_REQUIRES_TOTAL_TIMEOUT")
+        if (type(min_free_mib) is not int or min_free_mib<2048
+                or type(max_session_mib) is not int or not 128<=max_session_mib<=512):
+            raise ValueError("INVALID_EXTENDED_DISK_LIMITS")
+        extended_args=["--extended","--min-free-mib",str(min_free_mib),
+                       "--max-session-mib",str(max_session_mib)]
     resume_args=[]
     if resume_index is not None or resume_sha256 is not None:
         if (type(resume_index) is not int or resume_index<0
@@ -82,7 +94,7 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
                     record.update(outcome="STOP_TOTAL_TIMEOUT",ended_ns=wall_clock())
                     return persist("STOP_TOTAL_TIMEOUT")
             proc=runner([sys.executable,str(Path(__file__).resolve().with_name("piloto_intravela_v2.py")),
-                         "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"]+resume_args,
+                         "--seconds",str(seconds),"--root",str(dest.resolve()),"--gzip-level","6"]+resume_args+extended_args,
                         timeout=timeout,check=False)
             record["returncode"]=proc.returncode
             outcome=classify(dest,proc.returncode)
@@ -114,12 +126,16 @@ def main():
     p.add_argument("--attempts",type=int,default=3)
     p.add_argument("--total-timeout",type=int,default=None,
                    help="Maximum elapsed seconds across diagnostic attempts")
+    p.add_argument("--extended",action="store_true")
+    p.add_argument("--min-free-mib",type=int,default=2048)
+    p.add_argument("--max-session-mib",type=int,default=512)
     a=p.parse_args()
     from config import MODO_CUENTA
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
-        report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout)
+        report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout,extended=a.extended,
+                         min_free_mib=a.min_free_mib,max_session_mib=a.max_session_mib)
     print(json.dumps(report,indent=2,allow_nan=False))
     if report["status"]!="ACCEPTED":
         raise SystemExit(1)
