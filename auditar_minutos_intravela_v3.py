@@ -8,7 +8,8 @@ from math import isfinite
 from almacenar_intravela_v2 import verify, open_segment
 from contexto_mercado_fresco import consolidar_minutos
 
-def reconstruir(rows, *, receipt_metadata=False):
+def reconstruir(rows, *, receipt_metadata=False, quote_metadata=False):
+    receipt_metadata = receipt_metadata or quote_metadata
     """Coverage-only reconstruction using observed boundary updates.
     Reject conflicting seconds; never infer broker settlement or decision availability.
     """
@@ -46,6 +47,8 @@ def reconstruir(rows, *, receipt_metadata=False):
         segundos={}
         receipts={}
         openings={}
+        first_quotes={}
+        boundary_quotes={}
         for t,updates in series.items():
             intra=[x for x in updates if x[0]<(t+1)*ns1]
             final=[x for x in updates if x[0]>=(t+1)*ns1]
@@ -71,6 +74,12 @@ def reconstruir(rows, *, receipt_metadata=False):
                 if all(valid(x) for x in updates):
                     receipts[t]=max((x[1],x[6]) for x in updates)
                     openings[t]=min((x[1],x[6]) for x in updates)
+                    if quote_metadata:
+                        def quote(x):
+                            return dict(value=x[5], event_ns=x[0], monotonic_ns=x[1],
+                                        sequence=x[6], receive_ns=x[7])
+                        first_quotes[t]=quote(min(updates,key=lambda x:(x[1],x[6])))
+                        boundary_quotes[t]=quote(last)
         lo,hi=limites[asset]
         bars=consolidar_minutos(segundos)
         out[asset]=[b for b in bars if b["from"]*ns1>=lo and b["end"]*ns1<=hi]
@@ -79,6 +88,9 @@ def reconstruir(rows, *, receipt_metadata=False):
                 ts=range(b["from"],b["end"])
                 b["receipt_ready"]=max(receipts[t] for t in ts) if all(t in receipts for t in ts) else None
                 b["first_second_observed"]=openings.get(b["from"])
+                if quote_metadata:
+                    b["entry_observation"]=first_quotes.get(b["from"])
+                    b["close_observation"]=boundary_quotes.get(b["end"]-1)
     return out
 
 def cobertura(bars):
