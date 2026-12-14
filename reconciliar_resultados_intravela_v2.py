@@ -6,6 +6,7 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+from math import isfinite
 from auditar_minutos_intravela_v3 import reconstruir
 
 from almacenar_intravela_v2 import verify, open_segment
@@ -37,7 +38,7 @@ def construir_velas(path):
             with open_segment(path / segment["file"], "rt") as handle:
                 for line in handle:
                     yield json.loads(line)
-    return m, reconstruir(rows(), receipt_metadata=True)
+    return m, reconstruir(rows(), quote_metadata=True)
 
 
 def resumen(counter):
@@ -71,12 +72,46 @@ def receipt_order(current, outcome):
     return "history_before_first_observation"
 
 
+def quote_diagnostics(current, outcome):
+    if receipt_order(current, outcome)!="history_before_first_observation":
+        return "history_unverified", None
+    entry=outcome.get("entry_observation")
+    close=outcome.get("close_observation")
+    def valid(q):
+        return (isinstance(q,dict) and all(type(q.get(k)) is int and q[k]>=0
+                for k in ("event_ns","monotonic_ns","sequence","receive_ns"))
+                and q["sequence"]>0 and type(q.get("value")) in (int,float)
+                and isfinite(q["value"]))
+    if not valid(entry) or not valid(close):
+        return "missing_quote", None
+    ek=(entry["monotonic_ns"],entry["sequence"])
+    ck=(close["monotonic_ns"],close["sequence"])
+    start=outcome["from"]*10**9
+    end=outcome["end"]*10**9
+    if (ek!=tuple(outcome["first_second_observed"])
+        or not start<=entry["event_ns"]<start+2*10**9
+        or not end<=close["event_ns"]<end+10**9
+        or ek>=ck or entry["sequence"]>=close["sequence"]
+        or entry["event_ns"]>=close["event_ns"]
+        or close["value"]!=outcome["close"]):
+        return "invalid_quote_order", None
+    historical=outcome["open"]
+    observed=entry["value"]
+    return "observed_reference_only", dict(
+        opening_matches=historical==observed,
+        direction_changed=((close["value"]>historical)-(close["value"]<historical)
+                           !=(close["value"]>observed)-(close["value"]<observed)),
+        event_offset_ns=entry["event_ns"]-start)
+
+
 def reconciliar(path):
     m, velas = construir_velas(path)
     totals = defaultdict(Counter)
     coverage = Counter()
     regimes = Counter()
     receipt_diagnostics = Counter()
+    quote_counts = Counter()
+    quote_offsets = []
     for asset, bars in velas.items():
         for i in range(24, len(bars)):
             current = bars[i-24:i]
@@ -86,6 +121,12 @@ def reconciliar(path):
                 continue
             coverage["contiguous_windows"] += 1
             receipt_diagnostics[receipt_order(current, outcome)] += 1
+            status, detail = quote_diagnostics(current, outcome)
+            quote_counts[status] += 1
+            if detail is not None:
+                quote_counts["opening_matches" if detail["opening_matches"] else "opening_differs"] += 1
+                quote_counts["direction_changed"] += int(detail["direction_changed"])
+                quote_offsets.append(detail["event_offset_ns"])
             regime = diagnosticar_contexto(current)["estado"]
             regimes[regime] += 1
             if regime in ("SUCIO", "CAOTICO"):
@@ -102,6 +143,8 @@ def reconciliar(path):
         "evaluation_status": "BLOCKED_CAUSAL_UNVERIFIED",
         "coverage": {k: coverage[k] for k in ("contiguous_windows", "blocked_regime", "blocked_causal_unverified")},
         "regimes": dict(regimes),
+        "quote_diagnostics": {k: quote_counts[k] for k in ("history_unverified", "missing_quote", "invalid_quote_order", "observed_reference_only", "opening_matches", "opening_differs", "direction_changed")},
+        "entry_event_offset_ns": {"min": min(quote_offsets), "max": max(quote_offsets)} if quote_offsets else None,
         "receipt_diagnostics": {k: receipt_diagnostics[k] for k in ("missing_receipt", "history_not_before_first_observation", "history_before_first_observation")},
         "limitations": [
             "Intravel candle close reconstructed from observed value, not broker settlement",
@@ -109,6 +152,7 @@ def reconciliar(path):
             "Only evidence within the capture is reconciled",
             "No detector scoring until history availability and entry reference are verified",
             "Receipt order is diagnostic only; first observed update does not certify an entry at minute open",
+            "Quote comparison is descriptive only; no execution latency or settlement verified",
         ],
         "totals": {
             name: resumen(totals[name])
