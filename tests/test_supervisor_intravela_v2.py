@@ -125,3 +125,40 @@ class Tests(unittest.TestCase):
         for value in (9,True,-1,1.5):
             with self.assertRaises(ValueError):
                 supervise(self.root,10,total_timeout=value)
+
+    def test_extended_requires_explicit_mode_and_budget(self):
+        for kwargs in ({}, {"extended":True}, {"extended":True,"total_timeout":7200,"min_free_mib":1024},
+                       {"extended":True,"total_timeout":7200,"max_session_mib":513},
+                       {"extended":True,"total_timeout":7200,"resume_index":0}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                supervise(self.root,3600,**kwargs)
+
+    def test_extended_retry_isolated(self):
+        calls=[]
+        def runner(args,**kw):
+            calls.append(args)
+            self.assertIn("--extended",args)
+            self.assertEqual(args[args.index("--seconds")+1],"3600")
+            self.assertEqual(args[args.index("--max-session-mib")+1],"512")
+            self.assertEqual(args[args.index("--min-free-mib")+1],"2048")
+            self.assertEqual(args[args.index("--gzip-level")+1],"6")
+            root=Path(args[args.index("--root")+1])
+            reports(root,accepted=len(calls)==2)
+            return SimpleNamespace(returncode=0 if len(calls)==2 else 1)
+        r=supervise(self.root,3600,extended=True,total_timeout=8000,attempts=2,
+                    runner=runner,sleeper=lambda _:None,clock=lambda:0)
+        self.assertEqual(r["status"],"ACCEPTED")
+        self.assertEqual(len(calls),2)
+        self.assertNotEqual(calls[0][calls[0].index("--root")+1],calls[1][calls[1].index("--root")+1])
+
+    def test_extended_rejected_balance_stops(self):
+        for reason in ("BALANCE_UNVERIFIED","BALANCE_MISMATCH"):
+            def runner(args,**kw):
+                root=Path(args[args.index("--root")+1])
+                (root/"pilot_test_audit.json").write_text(json.dumps(dict(
+                    session="pilot_test",status="PILOT_REJECTED",reasons=[reason])))
+                return SimpleNamespace(returncode=1)
+            r=supervise(self.root,3600,extended=True,total_timeout=8000,attempts=2,
+                        runner=runner,sleeper=lambda _:self.fail("unexpected retry"),clock=lambda:0)
+            self.assertEqual(r["status"],"STOP_UNVERIFIED")
+            self.assertEqual(len(r["attempts"]),1)
