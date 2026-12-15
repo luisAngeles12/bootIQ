@@ -78,13 +78,15 @@ class Receiver:
                 except Empty:
                     continue
                 begin=time.perf_counter_ns()
-                self.timing.observe("queue_wait",mono,time.monotonic_ns(),seq)
+                dequeued=time.monotonic_ns()
+                self.timing.observe("queue_wait",mono,dequeued,seq)
                 row=normalize(raw,ids=self.ids,receive_ns=recv,monotonic_ns=mono,
                               session=self.writer.session,sequence=seq)
                 self.timing.observe("normalize",begin,time.perf_counter_ns(),seq)
                 if row is None:
                     self.ignored+=1
                 else:
+                    row["processing"]=dict(dequeued_ns=dequeued,normalized_ns=time.monotonic_ns())
                     begin=time.perf_counter_ns()
                     self.writer.append(row)
                     self.timing.observe("writer_append",begin,time.perf_counter_ns(),seq)
