@@ -16,7 +16,8 @@ def stats(values):
                 p99_ms=percentile(99),max_ms=v[-1]/1e6,
                 over_1000ms=sum(x>10**9 for x in v))
 
-def summarize(rows):
+def summarize(rows, *, high_resolution=False):
+    field="processing_perf" if high_resolution else "processing"
     def bucket():
         return dict(records=0,missing=0,queue=[],normalize=[],total=[])
     total=bucket()
@@ -25,13 +26,14 @@ def summarize(rows):
         group=groups[r["asset"] or "timeSync"]
         for b in (total,group):
             b["records"]+=1
-        if "processing" not in r:
+        if field not in r:
             for b in (total,group):
                 b["missing"]+=1
             continue
-        p=r["processing"]
-        t=r["monotonic_ns"]
-        if (not isinstance(p,dict) or set(p)!={"dequeued_ns","normalized_ns"}
+        p=r[field]
+        keys={"dequeued_ns","normalized_ns","received_ns"} if high_resolution else {"dequeued_ns","normalized_ns"}
+        t=p.get("received_ns") if high_resolution and isinstance(p,dict) else r["monotonic_ns"]
+        if (not isinstance(p,dict) or set(p)!=keys
             or any(type(x) is not int for x in p.values())
             or type(t) is not int or not 0<=t<=p["dequeued_ns"]<=p["normalized_ns"]):
             raise ValueError("INVALID_PROCESSING_ORDER")
@@ -48,7 +50,7 @@ def summarize(rows):
                     receipt_to_normalized=stats(b["total"]))
     return dict(total=report(total),streams={k:report(v) for k,v in sorted(groups.items())})
 
-def audit(path):
+def audit(path, *, high_resolution=False):
     path=Path(path)
     m=verify(path)
     def rows():
@@ -56,7 +58,8 @@ def audit(path):
             with open_segment(path/s["file"],"rt") as f:
                 for line in f:
                     yield json.loads(line)
-    return dict(session=m["session"],status="DEVELOPMENT_ONLY",**summarize(rows()),
+    return dict(session=m["session"],status="DEVELOPMENT_ONLY",clock="perf_counter_ns" if high_resolution else "monotonic_ns",
+                **summarize(rows(),high_resolution=high_resolution),
                 authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
                 limitations=["Monotonic local durations only; no network latency",
                              "Normalization completion precedes annotation and storage",
@@ -67,4 +70,6 @@ def audit(path):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("session")
-    print(json.dumps(audit(p.parse_args().session),indent=2,allow_nan=False))
+    p.add_argument("--high-resolution",action="store_true")
+    args=p.parse_args()
+    print(json.dumps(audit(args.session,high_resolution=args.high_resolution),indent=2,allow_nan=False))
