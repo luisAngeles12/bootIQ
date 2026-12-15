@@ -43,6 +43,13 @@ class Annotator:
         seq,mono,recv=r["sequence"],r["monotonic_ns"],r["receive_ns"]
         if type(seq) is not int or seq<=self.last_sequence or type(mono) is not int or mono<0 or (self.last_monotonic is not None and mono<self.last_monotonic) or type(recv) is not int or recv<MIN_RECEIVE_NS:
             raise ValueError("INVALID_RECEIVE_ORDER")
+        # Optional research metadata; legacy captures remain readable.
+        if "processing" in r:
+            p=r["processing"]
+            if (not isinstance(p,dict) or set(p)!={"dequeued_ns","normalized_ns"}
+                or any(type(v) is not int for v in p.values())
+                or not mono<=p["dequeued_ns"]<=p["normalized_ns"]):
+                raise ValueError("INVALID_PROCESSING_ORDER")
         channel,asset,payload=r["channel"],r["asset"],r["payload"]
         if channel not in ("candles-generated","timeSync"):
             raise ValueError("INVALID_CHANNEL")
