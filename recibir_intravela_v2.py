@@ -60,7 +60,7 @@ class Receiver:
                 self.reason="INVALID_OR_OVERSIZE_FRAME"
                 self.failed.set()
                 return
-            item=(raw,time.time_ns(),time.monotonic_ns(),self.sequence)
+            item=(raw,time.time_ns(),time.monotonic_ns(),self.sequence,time.perf_counter_ns())
             try:
                 self.queue.put_nowait(item)
             except Full:
@@ -74,7 +74,7 @@ class Receiver:
         try:
             while not self.stop.is_set() or not self.queue.empty():
                 try:
-                    raw,recv,mono,seq=self.queue.get(timeout=.05)
+                    raw,recv,mono,seq,received_perf=self.queue.get(timeout=.05)
                 except Empty:
                     continue
                 begin=time.perf_counter_ns()
@@ -82,10 +82,12 @@ class Receiver:
                 self.timing.observe("queue_wait",mono,dequeued,seq)
                 row=normalize(raw,ids=self.ids,receive_ns=recv,monotonic_ns=mono,
                               session=self.writer.session,sequence=seq)
-                self.timing.observe("normalize",begin,time.perf_counter_ns(),seq)
+                normalized_perf=time.perf_counter_ns()
+                self.timing.observe("normalize",begin,normalized_perf,seq)
                 if row is None:
                     self.ignored+=1
                 else:
+                    row["processing_perf"]=dict(received_ns=received_perf,dequeued_ns=begin,normalized_ns=normalized_perf)
                     row["processing"]=dict(dequeued_ns=dequeued,normalized_ns=time.monotonic_ns())
                     begin=time.perf_counter_ns()
                     self.writer.append(row)
