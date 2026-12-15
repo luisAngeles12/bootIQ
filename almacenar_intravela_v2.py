@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 from esquema_intravela_v2 import encode, VERSION
 from normalizar_intravela_v2 import Annotator
@@ -41,6 +42,20 @@ def compress_sealed(raw,dest,size,sha,level):
     meta=dict(stored_bytes=tmp.stat().st_size,stored_sha256=file_digest(tmp))
     os.replace(tmp,dest)
     return meta
+
+# Retry only Windows sharing violations, after the sealed manifest is durable.
+# Bounded wait; persistent or unrelated errors remain fatal.
+RAW_UNLINK_RETRY_DELAYS=(0.05,0.1,0.2,0.4,0.8)
+
+def unlink_sealed_raw(path):
+    for delay in (*RAW_UNLINK_RETRY_DELAYS,None):
+        try:
+            path.unlink()
+            return
+        except PermissionError as exc:
+            if getattr(exc,"winerror",None)!=32 or delay is None:
+                raise
+            time.sleep(delay)
 
 def atomic_json(path, value):
     temp=path.with_suffix(".tmp")
@@ -122,7 +137,7 @@ class SegmentWriter:
         self.stored_bytes+=entry.get("stored_bytes",entry["bytes"])
         atomic_json(self.path/"manifest.json",self.manifest("INCOMPLETE"))
         if self.compression_level is not None:
-            raw.unlink()
+            unlink_sealed_raw(raw)
 
     def append(self,row):
         if self.closed or self.failed:
