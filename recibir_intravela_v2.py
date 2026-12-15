@@ -10,6 +10,20 @@ from telemetria_intravela_v2 import Timing
 from monitor_intravela_v2 import Monitor
 from recursos_disco_intravela_v2 import DiskBudget,DiskLimit
 
+# Research-only conservative scheduling guard, not a network latency metric.
+MAX_CAPTURE_PAUSE_NS=5_000_000_000
+
+class CaptureContinuity:
+    def __init__(self):
+        self.previous=(time.monotonic_ns(),time.time_ns())
+
+    def check(self):
+        now=(time.monotonic_ns(),time.time_ns())
+        mono,wall=(a-b for a,b in zip(now,self.previous))
+        self.previous=now
+        if mono<0 or mono>MAX_CAPTURE_PAUSE_NS or abs(wall)>MAX_CAPTURE_PAUSE_NS:
+            raise RuntimeError("CAPTURE_PROCESS_GAP")
+
 class Receiver:
     def __init__(self,writer,ids,capacity=4096):
         if type(capacity) is not int or capacity<1:
@@ -120,7 +134,9 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
     ws=client.wss
     original=ws.on_message
     handler=client.on_message
+    continuity=CaptureContinuity()
     def check():
+        continuity.check()
         if iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("PRACTICE_MODE_LOST")
         if iq.api is not api or api.websocket_client is not client or client.wss is not ws:
@@ -173,7 +189,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
         check()
         complete=True
     except BaseException as exc:
-        reason=str(exc) if type(exc) is RuntimeError and str(exc) in ("SESSION_LOST","SESSION_LOST_IDENTITY","PRACTICE_MODE_LOST") else "CAPTURE_"+type(exc).__name__
+        reason=str(exc) if type(exc) is RuntimeError and str(exc) in ("SESSION_LOST","SESSION_LOST_IDENTITY","PRACTICE_MODE_LOST","CAPTURE_PROCESS_GAP") else "CAPTURE_"+type(exc).__name__
         receiver.fail(reason)
         raise
     finally:
@@ -185,11 +201,15 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
                         check()
                         api.unsubscribe_all_size(code)
                     check()
-                except Exception:
-                    receiver.fail("UNSUBSCRIBE_FAILED")
+                except Exception as exc:
+                    receiver.fail("CAPTURE_PROCESS_GAP" if str(exc)=="CAPTURE_PROCESS_GAP" else "UNSUBSCRIBE_FAILED")
             try:
                 activity=monitor.finish()
             finally:
+                try:
+                    continuity.check()
+                except RuntimeError as exc:
+                    receiver.fail(str(exc))
                 report=receiver.finish(complete=complete)
         finally:
             if not complete or report is None or report["manifest"]["capture_state"]!="COMPLETE":
