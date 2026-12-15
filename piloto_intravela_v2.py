@@ -12,6 +12,7 @@ from recibir_intravela_v2 import capture,ACTIVOS,validate_duration
 from esquema_intravela_v2 import SIZES
 from bloqueo_intravela_v2 import CaptureLock
 from recursos_disco_intravela_v2 import DiskBudget,MIB,GIB
+from energia_intravela_v2 import prevent_idle_sleep
 
 def audit(path,initial,final):
     path=Path(path)
@@ -125,7 +126,9 @@ def main():
         raise RuntimeError("PRACTICE_REQUIRED")
     budget=DiskBudget(min_free=args.min_free_mib*MIB,max_session=args.max_session_mib*MIB)
     validate_duration(args.seconds,extended=args.extended,compression_level=args.gzip_level,disk_budget=budget)
-    with CaptureLock():
+    with CaptureLock(), prevent_idle_sleep(args.extended) as sleep_prevented:
+        if sleep_prevented:
+            print("WINDOWS_IDLE_SLEEP_PREVENTION_ACTIVE",flush=True)
         if args.resume_root is not None:
             from validar_admision_piloto_reanudable_v2 import validate_admission
             root=Path(args.resume_root).resolve()
