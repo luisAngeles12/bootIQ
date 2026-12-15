@@ -50,6 +50,12 @@ class Annotator:
                 or any(type(v) is not int for v in p.values())
                 or not mono<=p["dequeued_ns"]<=p["normalized_ns"]):
                 raise ValueError("INVALID_PROCESSING_ORDER")
+        if "processing_perf" in r:
+            p=r["processing_perf"]
+            if (not isinstance(p,dict) or set(p)!={"received_ns","dequeued_ns","normalized_ns"}
+                or any(type(v) is not int for v in p.values())
+                or not 0<=p["received_ns"]<=p["dequeued_ns"]<=p["normalized_ns"]):
+                raise ValueError("INVALID_PROCESSING_PERF_ORDER")
         channel,asset,payload=r["channel"],r["asset"],r["payload"]
         if channel not in ("candles-generated","timeSync"):
             raise ValueError("INVALID_CHANNEL")
