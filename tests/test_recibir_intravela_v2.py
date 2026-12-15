@@ -8,7 +8,7 @@ from collections import defaultdict
 from unittest.mock import patch
 
 from almacenar_intravela_v2 import SegmentWriter, verify
-from recibir_intravela_v2 import Receiver, capture, ACTIVOS
+from recibir_intravela_v2 import Receiver, capture, ACTIVOS, CaptureContinuity
 
 T=1796800000000000000
 RAW=json.dumps({"name":"timeSync","msg":T//10**6})
@@ -166,6 +166,35 @@ class Tests(unittest.TestCase):
         iq.api.subscribe_all_size=changed
         with self.assertRaisesRegex(RuntimeError,"SESSION_LOST"):
             capture(iq,self.root,"s",10)
+
+    def test_process_gap_at_deadline_rejects_capture(self):
+        iq,ws,_=self.fake()
+        original=ws.on_message
+        with patch("recibir_intravela_v2.time.monotonic",side_effect=[0,3601]), patch.object(CaptureContinuity,"check",autospec=True,side_effect=[None]*6+[RuntimeError("CAPTURE_PROCESS_GAP"),None]):
+            with self.assertRaisesRegex(RuntimeError,"CAPTURE_PROCESS_GAP"):
+                capture(iq,self.root,"s",10)
+        self.assertIs(ws.on_message,original)
+        failure=json.loads((self.root/"s_failure.json").read_text())
+        self.assertEqual(failure["reason"],"CAPTURE_PROCESS_GAP")
+        self.assertFalse(failure["authorizes_trades"])
+        with self.assertRaises(ValueError):
+            verify(self.root/"s")
+
+    def test_continuity_monotonic_gap(self):
+        with patch("recibir_intravela_v2.time.monotonic_ns",side_effect=[0,10_000_000_000]), patch("recibir_intravela_v2.time.time_ns",return_value=T):
+            guard=CaptureContinuity()
+            with self.assertRaisesRegex(RuntimeError,"CAPTURE_PROCESS_GAP"):
+                guard.check()
+
+    def test_continuity_wall_gap_when_monotonic_stops(self):
+        with patch("recibir_intravela_v2.time.monotonic_ns",side_effect=[0,250_000_000]), patch("recibir_intravela_v2.time.time_ns",side_effect=[T,T+10_000_000_000]):
+            guard=CaptureContinuity()
+            with self.assertRaisesRegex(RuntimeError,"CAPTURE_PROCESS_GAP"):
+                guard.check()
+
+    def test_continuity_normal(self):
+        with patch("recibir_intravela_v2.time.monotonic_ns",side_effect=[0,250_000_000]), patch("recibir_intravela_v2.time.time_ns",side_effect=[T,T+250_000_000]):
+            CaptureContinuity().check()
 
 if __name__=="__main__":
     unittest.main()
