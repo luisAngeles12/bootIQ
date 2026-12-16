@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from reconciliar_resultados_intravela_v2 import replay_diagnostics, later_reference, causal_replay
 
 from reconciliar_resultados_intravela_v2 import resumen, _candle_close
 
@@ -38,5 +40,91 @@ class ReconcileIntravelaTests(unittest.TestCase):
         self.assertEqual(c["low"], 0.98)
 
 
+NS = 10**9
+
+def replay_fixture():
+    rows = []
+    for seq,t in enumerate(range(59,1560),1):
+        tick = (t+1)*NS
+        rows.append(dict(channel="candles-generated",asset="SYNTHETIC",
+            sequence=seq,monotonic_ns=tick,receive_ns=tick,
+            processing_perf=dict(received_ns=tick,dequeued_ns=tick+1,normalized_ns=tick+2),
+            quality=dict(event_ns_candidate=tick,out_of_order=False,duplicate_in_cache=False),
+            payload=dict(value=11.0,candles={"1":dict({"from":t},to=t+1,open=10,max=12,min=9)})))
+    return rows
+
+
+class CausalReplayTests(unittest.TestCase):
+    def forced_replay(self, rows, regime="RANGO"):
+        signal = dict(operable=False,direccion="call",razon="TEST")
+        none = dict(operable=False,direccion=None,razon="TEST")
+        module = "reconciliar_resultados_intravela_v2."
+        with patch(module+"diagnosticar_contexto",return_value={"estado":regime}), \
+             patch(module+"rechazo_zona",return_value=signal), \
+             patch(module+"rechazo_mecha",return_value=none), \
+             patch(module+"rechazo_mecha_v2",return_value=none):
+            return replay_diagnostics(rows)
+
+    def test_replay_context_and_deterministic_reference(self):
+        rows = replay_fixture()
+        r = self.forced_replay(rows)
+        self.assertEqual(r["coverage"]["receipt_CONTEXT_IDENTICAL"],1)
+        self.assertEqual(r["coverage"]["normalized_CONTEXT_IDENTICAL"],1)
+        self.assertEqual(r["detector_diagnostics"]["BASE"]["call"],1)
+        signal = r["signals"][0]
+        self.assertEqual(signal["minute"],1500)
+        self.assertEqual(signal["references"]["0"]["status"],"OBSERVED_REFERENCE_ONLY")
+        self.assertEqual(signal["references"]["0"],self.forced_replay(rows)["signals"][0]["references"]["0"])
+        self.assertNotIn("WIN",str(r))
+
+    def test_late_history_at_receipt_only(self):
+        rows = replay_fixture()
+        entry = rows[1500-59]
+        previous = rows[1499-59]
+        tick = entry["processing_perf"]["received_ns"]
+        previous["processing_perf"]["normalized_ns"] = tick
+        r = self.forced_replay(rows)
+        self.assertEqual(r["coverage"]["receipt_CONTEXT_INCOMPLETE"],1)
+        self.assertEqual(r["coverage"]["normalized_CONTEXT_IDENTICAL"],1)
+
+    def test_missing_processing_fails_closed(self):
+        rows = replay_fixture()
+        del rows[1]["processing_perf"]
+        with self.assertRaisesRegex(ValueError,"REPLAY_REQUIRES_HIGH_RESOLUTION"):
+            replay_diagnostics(rows)
+
+    def test_regime_blocks_signals(self):
+        for regime in ("SUCIO","CAOTICO"):
+            r = self.forced_replay(replay_fixture(),regime)
+            self.assertEqual(r["coverage"]["blocked_regime"],1)
+            self.assertEqual(r["signals"],[])
+
+    def test_invalid_first_reference_not_skipped(self):
+        rows = replay_fixture()
+        entry = rows[1500-59]
+        subsequent = rows[1501-59:]
+        subsequent[0]["quality"]["out_of_order"] = True
+        times = [r["processing_perf"]["received_ns"] for r in subsequent]
+        r = later_reference(subsequent,times,entry,1500,entry["processing_perf"]["normalized_ns"])
+        self.assertEqual(r,{"status":"QUOTE_UNVERIFIED"})
+
+    def test_strict_deadline(self):
+        rows = replay_fixture()
+        entry = rows[1500-59]
+        subsequent = rows[1501-59:]
+        times = [r["processing_perf"]["received_ns"] for r in subsequent]
+        r = later_reference(subsequent,times,entry,1500,times[0])
+        self.assertEqual(r["sequence"],subsequent[1]["sequence"])
+
+    def test_incomplete_manifest_fails_closed(self):
+        with patch("reconciliar_resultados_intravela_v2.verify",return_value={
+            "capture_state":"INCOMPLETE","authorizes_trades":False,
+            "authorizes_learning":False,"evaluation_sealed":True
+        }):
+            with self.assertRaisesRegex(ValueError,"UNSAFE_CAPTURE"):
+                causal_replay("unused")
+
+
 if __name__ == "__main__":
     unittest.main()
+
