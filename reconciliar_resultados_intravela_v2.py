@@ -3,6 +3,8 @@
 Development-only. It uses no broker settlement, payout, fill or order result.
 """
 import argparse
+from bisect import bisect_right
+from auditar_procesamiento_intravela_v2 import summarize
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -198,12 +200,148 @@ def reconciliar(path, *, observed_proxy=False):
     }
 
 
+
+# Fixed experimental total budgets after first-quote normalization, not latency estimates.
+REPLAY_BUDGETS_MS = (0, 5, 20, 100)
+REPLAY_FIELDS = ("from", "end", "open", "high", "low", "close")
+
+
+def replay_context(observations, history, sequence, cutoff):
+    prefix = [r for r in observations if r["sequence"] < sequence
+              and r["processing_perf"]["normalized_ns"] < cutoff]
+    asset = observations[0]["asset"] if observations else None
+    available = {b["from"]: b for b in reconstruir(prefix).get(asset, [])}
+    if not all(b["from"] in available for b in history):
+        return "CONTEXT_INCOMPLETE", None
+    causal = [{k: available[b["from"]][k] for k in REPLAY_FIELDS} for b in history]
+    reference = [{k: b[k] for k in REPLAY_FIELDS} for b in history]
+    if causal != reference:
+        return "CONTEXT_DIFFERENT", None
+    return "CONTEXT_IDENTICAL", causal
+
+
+def later_reference(observations, received, entry_row, minute, deadline):
+    # Do not search past an invalid first post-deadline observation.
+    idx = bisect_right(received, deadline)
+    if idx == len(observations):
+        return {"status": "NO_LATER_QUOTE"}
+    row = observations[idx]
+    q = row["quality"]
+    e = q["event_ns_candidate"]
+    c = row["payload"].get("candles", {}).get("1")
+    t = c.get("from") if isinstance(c, dict) else None
+    v = row["payload"].get("value")
+    if (row["sequence"] <= entry_row["sequence"]
+        or row["asset"] != entry_row["asset"]
+        or q.get("out_of_order") or q.get("duplicate_in_cache")
+        or type(e) is not int or e < entry_row["quality"]["event_ns_candidate"]
+        or type(t) is not int or c.get("to") != t+1
+        or not minute <= t < minute+60
+        or not t*10**9 <= e < (t+2)*10**9
+        or not minute*10**9 <= e < (minute+60)*10**9
+        or type(v) not in (float, int) or not isfinite(v)):
+        return {"status": "QUOTE_UNVERIFIED"}
+    return dict(status="OBSERVED_REFERENCE_ONLY", sequence=row["sequence"],
+                value=v, event_offset_ns=e-minute*10**9,
+                receipt_after_deadline_ns=received[idx]-deadline)
+
+
+def replay_diagnostics(rows):
+    rows = list(rows)
+    # Legacy or partially instrumented sessions are not eligible.
+    processing = summarize(rows, high_resolution=True)["total"]
+    if not rows or processing["missing_processing"]:
+        raise ValueError("REPLAY_REQUIRES_HIGH_RESOLUTION")
+    seqs = [r["sequence"] for r in rows]
+    received = [r["processing_perf"]["received_ns"] for r in rows]
+    normalized = [r["processing_perf"]["normalized_ns"] for r in rows]
+    if (any(b <= a for a,b in zip(seqs,seqs[1:]))
+        or any(b < a for a,b in zip(received,received[1:]))
+        or any(b < a for a,b in zip(normalized,normalized[1:]))):
+        raise ValueError("INVALID_REPLAY_ORDER")
+    by_seq = {r["sequence"]:r for r in rows}
+    groups = defaultdict(list)
+    for r in rows:
+        if r["channel"] == "candles-generated":
+            groups[r["asset"]].append(r)
+    coverage, regimes = Counter(), Counter()
+    diagnostics = {n:Counter() for n in ("BASE","MECHA_V1","MECHA_V2")}
+    signals = []
+    for asset,bars in sorted(reconstruir(rows, quote_metadata=True).items()):
+        observations = groups[asset]
+        ticks = [r["processing_perf"]["received_ns"] for r in observations]
+        for i in range(24,len(bars)):
+            history, target = bars[i-24:i], bars[i]
+            if any(b["from"]-a["from"] != 60 for a,b in zip(history,history[1:]+[target])):
+                continue
+            coverage["windows"] += 1
+            entry = target.get("entry_observation")
+            if not entry:
+                coverage["missing_entry"] += 1
+                continue
+            seq = entry["sequence"]
+            row = by_seq[seq]
+            perf = row["processing_perf"]
+            status,_ = replay_context(observations,history,seq,perf["received_ns"])
+            coverage["receipt_"+status] += 1
+            status,causal = replay_context(observations,history,seq,perf["normalized_ns"])
+            coverage["normalized_"+status] += 1
+            if causal is None:
+                continue
+            regime = diagnosticar_contexto(causal)["estado"]
+            regimes[regime] += 1
+            if regime in ("SUCIO","CAOTICO"):
+                coverage["blocked_regime"] += 1
+                continue
+            coverage["evaluated"] += 1
+            for name,result in (("BASE",rechazo_zona(causal,regime)),
+                                ("MECHA_V1",rechazo_mecha(causal)),
+                                ("MECHA_V2",rechazo_mecha_v2(causal))):
+                direction = result["direccion"]
+                if direction not in (None,"call","put") or result.get("operable") is not False:
+                    raise ValueError("UNEXPECTED_DETECTOR_OUTPUT")
+                diagnostics[name][direction or "NO_SIGNAL"] += 1
+                if direction is None:
+                    continue
+                refs = {str(b):later_reference(observations,ticks,row,target["from"],
+                        perf["normalized_ns"]+b*10**6) for b in REPLAY_BUDGETS_MS}
+                signals.append(dict(asset=asset,minute=target["from"],detector=name,
+                    direction=direction,entry_sequence=seq,entry_reference=entry["value"],
+                    references=refs))
+    return dict(coverage=dict(coverage),regimes=dict(regimes),
+                detector_diagnostics={k:dict(v) for k,v in diagnostics.items()},
+                budgets_ms=list(REPLAY_BUDGETS_MS),signals=signals)
+
+
+def causal_replay(path):
+    path = Path(path)
+    m = verify(path)
+    if (m.get("capture_state") != "COMPLETE" or m.get("authorizes_trades") is not False
+        or m.get("authorizes_learning") is not False or m.get("evaluation_sealed") is not True):
+        raise ValueError("UNSAFE_CAPTURE")
+    def rows():
+        for segment in m["segments"]:
+            with open_segment(path / segment["file"], "rt") as handle:
+                for line in handle:
+                    yield json.loads(line)
+    return dict(session=m["session"],status="CAUSAL_REPLAY_DIAGNOSTIC_ONLY",
+                authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
+                **replay_diagnostics(rows()),
+                limitations=["Retrospective window selection; no independent evaluation",
+                    "Prefix equality tests normalized records, not live decision availability",
+                    "Fixed total budgets after normalization; zero is an optimistic bound",
+                    "References only; no outcomes, payouts, fills or execution certification"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session")
-    parser.add_argument("--observed-proxy", action="store_true", help="Offline directional research only; no execution certification")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--causal-replay", action="store_true", help="Offline causal references only; no outcome scoring")
+    mode.add_argument("--observed-proxy", action="store_true", help="Offline directional research only; no execution certification")
     args = parser.parse_args()
-    print(json.dumps(reconciliar(args.session, observed_proxy=args.observed_proxy), indent=2, allow_nan=False))
+    result = causal_replay(args.session) if args.causal_replay else reconciliar(args.session, observed_proxy=args.observed_proxy)
+    print(json.dumps(result, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
