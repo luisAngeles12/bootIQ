@@ -7,6 +7,7 @@ from unittest.mock import patch
 from almacenar_intravela_v2 import SegmentWriter
 from esquema_intravela_v2 import normalize,SIZES
 from piloto_intravela_v2 import audit,run,ACTIVOS
+from recursos_disco_intravela_v2 import DiskBudget
 
 T=1796800000000000000
 
@@ -152,6 +153,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["status"],"PILOT_ACCEPTED")
         self.assertEqual(json.loads((self.root/(r["session"]+"_audit.json")).read_text()),r)
         self.assertFalse((self.root/".pilot.lock").exists())
+
+    def test_deep_context_passed_to_capture(self):
+        budget=DiskBudget()
+        def simulated(iq,root,session,seconds,**kwargs):
+            self.assertEqual(seconds,14400)
+            self.assertEqual(kwargs,dict(extended=True,deep_context=True,
+                                         compression_level=6,disk_budget=budget))
+            m=dataset(root,session)
+            return dict(accepted=6,ignored=0,written=6,highwater=1,manifest=m)
+        with patch("piloto_intravela_v2.capture",side_effect=simulated):
+            r=run(self.fake(),self.root,14400,extended=True,deep_context=True,
+                  compression_level=6,disk_budget=budget)
+        self.assertEqual(r["status"],"PILOT_ACCEPTED")
+        self.assertEqual(r["requested_seconds"],14400)
+        self.assertIs(r["deep_context"],True)
+        self.assertIs(r["authorizes_trades"],False)
+        self.assertIs(r["authorizes_learning"],False)
 
 if __name__=="__main__":
     unittest.main()

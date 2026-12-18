@@ -8,7 +8,7 @@ from pathlib import Path
 from recopilar_velas_prospectivas import ACTIVOS
 from telemetria_intravela_v2 import Timing
 from monitor_intravela_v2 import Monitor
-from recursos_disco_intravela_v2 import DiskBudget,DiskLimit
+from recursos_disco_intravela_v2 import DiskBudget,DiskLimit,MIB,GIB
 
 # Research-only conservative scheduling guard, not a network latency metric.
 MAX_CAPTURE_PAUSE_NS=5_000_000_000
@@ -116,15 +116,21 @@ class Receiver:
                     timing=self.timing.report(),
                     authorizes_trades=False,authorizes_learning=False)
 
-def validate_duration(seconds, *, extended=False, compression_level=None, disk_budget=None):
-    if type(extended) is not bool or type(seconds) is not int or not 10<=seconds<=(3600 if extended else 900):
+def validate_duration(seconds, *, extended=False, deep_context=False, compression_level=None, disk_budget=None):
+    if type(deep_context) is not bool or (deep_context and extended is not True):
+        raise ValueError("DEEP_CONTEXT_REQUIRES_EXTENDED")
+    limit=14400 if deep_context else (3600 if extended else 900)
+    minimum=3601 if deep_context else 10
+    if type(extended) is not bool or type(seconds) is not int or not minimum<=seconds<=limit:
         raise ValueError("INVALID_DURATION")
     if extended and (type(compression_level) is not int or not 1<=compression_level<=9 or not isinstance(disk_budget,DiskBudget)):
         raise ValueError("EXTENDED_REQUIRES_COMPRESSION_AND_DISK_BUDGET")
+    if deep_context and (disk_budget.min_free<2*GIB or not 128*MIB<=disk_budget.max_session<=512*MIB):
+        raise ValueError("INVALID_DEEP_CONTEXT_DISK_LIMITS")
 
 
-def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_budget=None,extended=False):
-    validate_duration(seconds,extended=extended,compression_level=compression_level,disk_budget=disk_budget)
+def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_budget=None,extended=False,deep_context=False):
+    validate_duration(seconds,extended=extended,deep_context=deep_context,compression_level=compression_level,disk_budget=disk_budget)
     if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_CAPTURE_REQUIRED")
     codes=iq.get_all_ACTIVES_OPCODE()

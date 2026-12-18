@@ -162,3 +162,34 @@ class Tests(unittest.TestCase):
                         runner=runner,sleeper=lambda _:self.fail("unexpected retry"),clock=lambda:0)
             self.assertEqual(r["status"],"STOP_UNVERIFIED")
             self.assertEqual(len(r["attempts"]),1)
+
+    def test_deep_context_requires_explicit_mode_one_attempt_and_timeout(self):
+        base=dict(extended=True,deep_context=True,attempts=1,total_timeout=15000)
+        for overrides in ({"extended":False},{"deep_context":False},
+                          {"attempts":2},{"total_timeout":None},{"total_timeout":14699},
+                          {"resume_index":0},{"min_free_mib":1024}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                supervise(self.root,14400,**dict(base,**overrides))
+        for seconds in (3600,14401):
+            with self.assertRaises(ValueError):
+                supervise(self.root,seconds,**base)
+        self.assertEqual(list(self.root.iterdir()),[])
+
+    def test_deep_context_forwards_flag_and_never_retries(self):
+        calls=[]
+        def runner(args,**kw):
+            calls.append(args)
+            self.assertIn("--deep-context",args)
+            self.assertIn("--extended",args)
+            self.assertEqual(args[args.index("--seconds")+1],"14400")
+            self.assertEqual(kw["timeout"],14700)
+            reports(Path(args[args.index("--root")+1]))
+            return SimpleNamespace(returncode=1)
+        r=supervise(self.root,14400,extended=True,deep_context=True,
+                    attempts=1,total_timeout=15000,runner=runner,clock=lambda:0,
+                    sleeper=lambda _:self.fail("unexpected retry"))
+        self.assertEqual(r["status"],"RETRY_LIMIT")
+        self.assertEqual(len(calls),1)
+        self.assertFalse(r["authorizes_trades"])
+        self.assertFalse(r["authorizes_learning"])
+        self.assertTrue(r["evaluation_sealed"])

@@ -37,14 +37,20 @@ def classify(root,returncode):
 
 def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
               total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns,
-              resume_index=None,resume_sha256=None,extended=False,
+              resume_index=None,resume_sha256=None,extended=False,deep_context=False,
               min_free_mib=2048,max_session_mib=512):
-    if type(extended) is not bool or type(seconds) is not int or not 10<=seconds<=(3600 if extended else 900):
+    if type(deep_context) is not bool or (deep_context and extended is not True):
+        raise ValueError("DEEP_CONTEXT_REQUIRES_EXTENDED")
+    limit=14400 if deep_context else (3600 if extended else 900)
+    minimum=3601 if deep_context else 10
+    if type(extended) is not bool or type(seconds) is not int or not minimum<=seconds<=limit:
         raise ValueError("INVALID_DURATION")
     if type(attempts) is not int or not 1<=attempts<=5:
         raise ValueError("INVALID_ATTEMPTS")
     if total_timeout is not None and (type(total_timeout) is not int or total_timeout < seconds):
         raise ValueError("INVALID_TOTAL_TIMEOUT")
+    if deep_context and (attempts!=1 or total_timeout is None or total_timeout<seconds+300):
+        raise ValueError("DEEP_CONTEXT_REQUIRES_SINGLE_ATTEMPT_AND_TIMEOUT")
     extended_args=[]
     if extended:
         if resume_index is not None or resume_sha256 is not None:
@@ -56,6 +62,8 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
             raise ValueError("INVALID_EXTENDED_DISK_LIMITS")
         extended_args=["--extended","--min-free-mib",str(min_free_mib),
                        "--max-session-mib",str(max_session_mib)]
+        if deep_context:
+            extended_args.append("--deep-context")
     resume_args=[]
     if resume_index is not None or resume_sha256 is not None:
         if (type(resume_index) is not int or resume_index<0
@@ -127,6 +135,7 @@ def main():
     p.add_argument("--total-timeout",type=int,default=None,
                    help="Maximum elapsed seconds across diagnostic attempts")
     p.add_argument("--extended",action="store_true")
+    p.add_argument("--deep-context",action="store_true",help="Explicit extended capture of 3601 to 14400 seconds; one attempt")
     p.add_argument("--min-free-mib",type=int,default=2048)
     p.add_argument("--max-session-mib",type=int,default=512)
     a=p.parse_args()
@@ -134,7 +143,7 @@ def main():
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
-        report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout,extended=a.extended,
+        report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout,extended=a.extended,deep_context=a.deep_context,
                          min_free_mib=a.min_free_mib,max_session_mib=a.max_session_mib)
     print(json.dumps(report,indent=2,allow_nan=False))
     if report["status"]!="ACCEPTED":

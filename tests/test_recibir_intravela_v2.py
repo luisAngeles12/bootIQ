@@ -8,7 +8,8 @@ from collections import defaultdict
 from unittest.mock import patch
 
 from almacenar_intravela_v2 import SegmentWriter, verify
-from recibir_intravela_v2 import Receiver, capture, ACTIVOS, CaptureContinuity
+from recibir_intravela_v2 import Receiver, capture, ACTIVOS, CaptureContinuity, validate_duration
+from recursos_disco_intravela_v2 import DiskBudget,MIB,GIB
 
 T=1796800000000000000
 RAW=json.dumps({"name":"timeSync","msg":T//10**6})
@@ -126,6 +127,42 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["written"],5)
         self.assertEqual(cancelled,list(iq.get_all_ACTIVES_OPCODE().values()))
         self.assertEqual(verify(self.root/"s")["records"],5)
+
+    def test_deep_context_duration_and_disk_guards(self):
+        budget=DiskBudget()
+        for seconds,opts in (
+            (901,{}), (3601,{"extended":True}),
+            (14400,{"deep_context":True}),
+            (3600,{"extended":True,"deep_context":True}),
+            (14401,{"extended":True,"deep_context":True}),
+            (14400,{"extended":True,"deep_context":1}),
+        ):
+            with self.subTest(seconds=seconds,opts=opts), self.assertRaises(ValueError):
+                validate_duration(seconds,compression_level=6,disk_budget=budget,**opts)
+        for seconds in (3601,14400):
+            validate_duration(seconds,extended=True,deep_context=True,
+                              compression_level=6,disk_budget=budget)
+        for invalid in (None,DiskBudget(min_free=GIB),DiskBudget(max_session=513*MIB)):
+            with self.assertRaises(ValueError):
+                validate_duration(14400,extended=True,deep_context=True,
+                                  compression_level=6,disk_budget=invalid)
+        with self.assertRaises(ValueError):
+            validate_duration(14400,extended=True,deep_context=True,disk_budget=budget)
+
+    def test_deep_context_capture_simulated_deadline(self):
+        iq,ws,_=self.fake()
+        original=ws.on_message
+        budget=DiskBudget(usage=lambda _:SimpleNamespace(free=10*GIB))
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,14401]):
+            r=capture(iq,self.root,"s",14400,extended=True,deep_context=True,
+                      compression_level=6,disk_budget=budget)
+        self.assertIs(ws.on_message,original)
+        manifest=verify(self.root/"s")
+        self.assertEqual(manifest["records"],5)
+        self.assertEqual(manifest["annotation"]["capacity"],100000)
+        self.assertFalse(manifest["authorizes_trades"])
+        self.assertFalse(manifest["authorizes_learning"])
+        self.assertTrue(manifest["evaluation_sealed"])
 
     def test_unsubscribe_failure_rejects_capture(self):
         iq,ws,_=self.fake()

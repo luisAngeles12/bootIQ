@@ -51,8 +51,8 @@ def audit(path,initial,final):
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
-def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budget=None,extended=False):
-    validate_duration(seconds,extended=extended,compression_level=compression_level,disk_budget=disk_budget)
+def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budget=None,extended=False,deep_context=False):
+    validate_duration(seconds,extended=extended,deep_context=deep_context,compression_level=compression_level,disk_budget=disk_budget)
     if iq.get_balance_mode()!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     root=Path(root)
@@ -71,6 +71,8 @@ def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budge
         if not iq.check_connect() or iq.get_balance_mode()!="PRACTICE":
             raise RuntimeError("SESSION_LOST_BEFORE_CAPTURE")
         options={"extended":True} if extended else {}
+        if deep_context:
+            options["deep_context"]=True
         if compression_level is not None:
             options["compression_level"]=compression_level
         if disk_budget is not None:
@@ -89,6 +91,9 @@ def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budge
             balance_error=type(exc).__name__
             final=None
         report=audit(root/session,initial,final)
+        if deep_context:
+            report["requested_seconds"]=seconds
+            report["deep_context"]=True
         report["balance_final_error"]=balance_error
         report["initial_balance_source"]="connection_bootstrap" if initial_balance is not None else "fresh_query"
         report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
@@ -108,6 +113,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seconds",type=int,default=300)
     p.add_argument("--extended",action="store_true",help="Standalone research capture only; requires gzip and disk budget")
+    p.add_argument("--deep-context",action="store_true",help="Explicit extended capture of 3601 to 14400 seconds")
     p.add_argument("--root",default="data_intravela_piloto_v2")
     p.add_argument("--gzip-level",type=int,choices=range(1,10))
     p.add_argument("--min-free-mib",type=int,default=2048)
@@ -125,7 +131,7 @@ def main():
     if MODO_CUENTA!="PRACTICE":
         raise RuntimeError("PRACTICE_REQUIRED")
     budget=DiskBudget(min_free=args.min_free_mib*MIB,max_session=args.max_session_mib*MIB)
-    validate_duration(args.seconds,extended=args.extended,compression_level=args.gzip_level,disk_budget=budget)
+    validate_duration(args.seconds,extended=args.extended,deep_context=args.deep_context,compression_level=args.gzip_level,disk_budget=budget)
     with CaptureLock(), prevent_idle_sleep(args.extended) as sleep_prevented:
         if sleep_prevented:
             print("WINDOWS_IDLE_SLEEP_PREVENTION_ACTIVE",flush=True)
@@ -148,7 +154,7 @@ def main():
                 raise RuntimeError("NO_CONNECTION")
             if estado.balance_inicial is None:
                 raise RuntimeError("NO_BOOTSTRAP_BALANCE")
-            report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level,disk_budget=budget,extended=args.extended)
+            report=run(estado.Iq,args.root,args.seconds,initial_balance=estado.balance_inicial,compression_level=args.gzip_level,disk_budget=budget,extended=args.extended,deep_context=args.deep_context)
             print(json.dumps(report,indent=2,allow_nan=False))
             if report["status"]!="PILOT_ACCEPTED":
                 raise SystemExit(1)
