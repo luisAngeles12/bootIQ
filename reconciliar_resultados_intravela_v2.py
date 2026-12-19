@@ -334,6 +334,10 @@ def replay_diagnostics(rows, *, development_study=False):
             groups[r["asset"]].append(r)
     coverage, regimes = Counter(), Counter()
     diagnostics = {n:Counter() for n in ("BASE","MECHA_V1","MECHA_V2")}
+    reasons = {n:{"candidate":Counter(),"no_signal":Counter()} for n in diagnostics}
+    by_regime = defaultdict(lambda: {n:Counter() for n in diagnostics})
+    v2_retention = Counter()
+    v2_rejections_given_v1 = Counter()
     signals = []
     study = {n:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for n in diagnostics}
     for asset,bars in sorted(reconstruir(rows, quote_metadata=True).items()):
@@ -363,20 +367,39 @@ def replay_diagnostics(rows, *, development_study=False):
                 coverage["blocked_regime"] += 1
                 continue
             coverage["evaluated"] += 1
-            for name,result in (("BASE",rechazo_zona(causal,regime)),
-                                ("MECHA_V1",rechazo_mecha(causal)),
-                                ("MECHA_V2",rechazo_mecha_v2(causal))):
+            results = (("BASE",rechazo_zona(causal,regime)),
+                       ("MECHA_V1",rechazo_mecha(causal)),
+                       ("MECHA_V2",rechazo_mecha_v2(causal)))
+            for name,result in results:
                 direction = result["direccion"]
-                if direction not in (None,"call","put") or result.get("operable") is not False:
+                reason = result.get("razon")
+                if (direction not in (None,"call","put") or result.get("operable") is not False
+                    or not isinstance(reason,str) or not reason):
                     raise ValueError("UNEXPECTED_DETECTOR_OUTPUT")
                 diagnostics[name][direction or "NO_SIGNAL"] += 1
+                by_regime[regime][name][direction or "NO_SIGNAL"] += 1
+                reasons[name]["candidate" if direction else "no_signal"][reason] += 1
+            v1,v2 = results[1][1],results[2][1]
+            if v1["direccion"] is not None:
+                v2_retention["v1_candidates"] += 1
+                if v2["direccion"] is None:
+                    v2_retention["v2_no_signal"] += 1
+                    v2_rejections_given_v1[v2["razon"]] += 1
+                elif v2["direccion"] == v1["direccion"]:
+                    v2_retention["v2_same_direction"] += 1
+                else:
+                    v2_retention["v2_different_direction"] += 1
+            elif v2["direccion"] is not None:
+                v2_retention["v2_without_v1"] += 1
+            for name,result in results:
+                direction = result["direccion"]
                 if direction is None:
                     continue
                 refs = {str(b):later_reference(observations,ticks,row,target["from"],
                         perf["normalized_ns"]+b*10**6) for b in REPLAY_BUDGETS_MS}
                 signal = dict(asset=asset,minute=target["from"],detector=name,
                     direction=direction,entry_sequence=seq,entry_reference=entry["value"],
-                    references=refs)
+                    regime=regime,reason=result["razon"],references=refs)
                 if development_study:
                     labels = {b:development_label(ref,target,by_seq,asset,direction)
                               for b,ref in refs.items()}
@@ -387,7 +410,16 @@ def replay_diagnostics(rows, *, development_study=False):
     report = dict(coverage=dict(coverage),regimes=dict(regimes),
                 detector_diagnostics={k:dict(v) for k,v in diagnostics.items()},
                 budgets_ms=list(REPLAY_BUDGETS_MS),signals=signals,
-                signal_quality=signal_quality(rows, signals))
+                signal_quality=signal_quality(rows, signals),
+                detector_reason_diagnostics={
+                    "policy":"DIAGNOSTIC_ONLY_NO_THRESHOLD_CHANGES",
+                    "by_detector":{n:{k:dict(c) for k,c in groups.items()}
+                                   for n,groups in reasons.items()},
+                    "by_regime":{reg:{n:dict(c) for n,c in groups.items()}
+                                 for reg,groups in sorted(by_regime.items())},
+                    "v2_given_v1":{k:v2_retention[k] for k in ("v1_candidates",
+                        "v2_no_signal","v2_same_direction","v2_different_direction","v2_without_v1")},
+                    "v2_rejection_reasons_given_v1":dict(v2_rejections_given_v1)})
     if development_study:
         report["development_study"] = dict(
             policy="OBSERVED_DIRECTION_ONLY_NOT_BROKER_OUTCOME",

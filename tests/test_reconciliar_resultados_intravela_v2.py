@@ -77,9 +77,68 @@ class CausalReplayTests(unittest.TestCase):
         self.assertEqual(signal["references"]["0"],self.forced_replay(rows)["signals"][0]["references"]["0"])
         self.assertNotIn("WIN",str(r))
         self.assertNotIn("development_study",r)
+        d = r["detector_reason_diagnostics"]
+        self.assertEqual(d["by_detector"]["BASE"]["candidate"],{"TEST":1})
+        self.assertEqual(d["by_detector"]["MECHA_V2"]["no_signal"],{"TEST":1})
+        self.assertEqual(d["by_regime"]["RANGO"]["MECHA_V2"],{"NO_SIGNAL":1})
         self.assertEqual(r["signal_quality"]["candidates"],1)
         self.assertEqual(signal["receipt_quality_windows"]["120"],"NO_DIAGNOSTIC_FLAG")
         self.assertEqual(r["signal_quality"]["by_detector"]["BASE"]["120"],{"NO_DIAGNOSTIC_FLAG":1})
+
+    def test_v2_attrition_counts_only_v1_candidates(self):
+        module = "reconciliar_resultados_intravela_v2."
+        no = dict(operable=False,direccion=None,razon="NO_BASE")
+        v1 = dict(operable=False,direccion="call",razon="V1_PATTERN")
+        v2 = dict(operable=False,direccion=None,razon="RECUPERACION_ESTRUCTURAL_DEBIL")
+        with patch(module+"diagnosticar_contexto",return_value={"estado":"RANGO"}), \
+             patch(module+"rechazo_zona",return_value=no), \
+             patch(module+"rechazo_mecha",return_value=v1), \
+             patch(module+"rechazo_mecha_v2",return_value=v2):
+            r = replay_diagnostics(replay_fixture())
+        d = r["detector_reason_diagnostics"]
+        self.assertEqual(d["v2_given_v1"]["v1_candidates"],1)
+        self.assertEqual(d["v2_given_v1"]["v2_no_signal"],1)
+        self.assertEqual(d["v2_rejection_reasons_given_v1"],{"RECUPERACION_ESTRUCTURAL_DEBIL":1})
+        self.assertEqual(len(r["signals"]),1)
+        self.assertEqual(r["signals"][0]["reason"],"V1_PATTERN")
+
+    def test_verified_compressed_development_study(self):
+        import hashlib
+        import json
+        import tempfile
+        from almacenar_intravela_v2 import SegmentWriter
+        from esquema_intravela_v2 import normalize
+        base=1797651060
+        with tempfile.TemporaryDirectory() as tmp:
+            w=SegmentWriter(tmp,"synthetic",compression_level=6,max_records=500)
+            for seq,t in enumerate(range(59,1560),1):
+                begin=base+t
+                tick=(begin+1)*NS
+                value=12.0 if t==1559 else 11.0
+                msg=dict(name="candles-generated",msg=dict(active_id=1,at=tick,
+                    bid=10,ask=11,value=value,candles={"1":dict({"from":begin},to=begin+1,open=10,max=12,min=9)}))
+                row=normalize(json.dumps(msg),ids={"1":"SYNTHETIC"},receive_ns=tick,
+                              monotonic_ns=tick,sequence=seq,session="synthetic")
+                row["processing_perf"]=dict(received_ns=tick,dequeued_ns=tick+1,normalized_ns=tick+2)
+                w.append(row)
+            w.finish(complete=True)
+            sha=hashlib.sha256((w.path/"manifest.json").read_bytes()).hexdigest()
+            module="reconciliar_resultados_intravela_v2."
+            yes=dict(operable=False,direccion="call",razon="TEST")
+            no=dict(operable=False,direccion=None,razon="TEST")
+            with patch(module+"diagnosticar_contexto",return_value={"estado":"RANGO"}), \
+                 patch(module+"rechazo_zona",return_value=yes), \
+                 patch(module+"rechazo_mecha",return_value=no), \
+                 patch(module+"rechazo_mecha_v2",return_value=no):
+                study=causal_replay(w.path,development_sha=sha)
+                normal=causal_replay(w.path)
+            self.assertEqual(study["status"],"DEVELOPMENT_DIRECTIONAL_STUDY_ONLY")
+            self.assertFalse(study["authorizes_trades"])
+            self.assertFalse(study["authorizes_learning"])
+            self.assertTrue(study["evaluation_sealed"])
+            self.assertEqual(study["development_study"]["detectors"]["BASE"]["0"]["DIRECTIONAL_MATCH"],1)
+            self.assertEqual(study["detector_diagnostics"],normal["detector_diagnostics"])
+            self.assertNotIn("development_study",normal)
 
     def test_explicit_development_directional_study(self):
         rows = replay_fixture()
