@@ -188,13 +188,26 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
                 api.real_time_candles_maxdict_table[asset][size]=2
             api.subscribe_all_size(codes[asset])
             subscribed.append(codes[asset])
-        deadline=time.monotonic()+seconds
-        while time.monotonic()<deadline:
+        started=time.monotonic()
+        deadline=started+seconds
+        next_progress=started+60
+        if deep_context:
+            print(f"CAPTURE_PROGRESS elapsed=0s total={seconds}s remaining={seconds}s "
+                  f"written={receiver.written} (solo datos; no ordenes)",flush=True)
+        while True:
+            now=time.monotonic()
+            if now>=deadline:
+                break
             begin=time.perf_counter_ns()
             check()
             receiver.timing.observe("session_check",begin,time.perf_counter_ns())
             if receiver.failed.is_set():
                 raise RuntimeError("CAPTURE_FAILED")
+            if deep_context and now>=next_progress:
+                elapsed=int(now-started)
+                print(f"CAPTURE_PROGRESS elapsed={elapsed}s total={seconds}s "
+                      f"remaining={seconds-elapsed}s written={receiver.written}",flush=True)
+                next_progress=now+60
             time.sleep(.25)
         check()
         complete=True

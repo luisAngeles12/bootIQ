@@ -84,6 +84,21 @@ class Tests(unittest.TestCase):
         r=supervise(self.root,10,runner=runner,sleeper=lambda _:self.fail("unexpected retry"))
         self.assertEqual(r["status"],"STOP_TIMEOUT")
 
+    def test_interrupt_persists_stop_and_never_retries(self):
+        calls=[]
+        def runner(args,**kw):
+            calls.append(args)
+            raise KeyboardInterrupt()
+        r=supervise(self.root,14400,extended=True,deep_context=True,attempts=1,
+                    total_timeout=15000,runner=runner,
+                    sleeper=lambda _:self.fail("unexpected retry"))
+        self.assertEqual(len(calls),1)
+        self.assertEqual(r["status"],"STOP_INTERRUPTED")
+        self.assertEqual(r["attempts"][0]["outcome"],"STOP_INTERRUPTED")
+        self.assertFalse(r["authorizes_trades"])
+        self.assertFalse(r["authorizes_learning"])
+        self.assertEqual(json.loads(next(self.root.glob("*/supervisor.json")).read_text()),r)
+
     def test_invalid_limits(self):
         for seconds,attempts in ((0,3),(10,0),(10,6),(True,3)):
             with self.assertRaises(ValueError):

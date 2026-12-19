@@ -106,6 +106,11 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
                         timeout=timeout,check=False)
             record["returncode"]=proc.returncode
             outcome=classify(dest,proc.returncode)
+        except KeyboardInterrupt:
+            # Cancellation is never accepted or retried; child finalization is
+            # not assumed and its existing artifacts remain untouched.
+            record.update(outcome="STOP_INTERRUPTED",ended_ns=wall_clock())
+            return persist("STOP_INTERRUPTED")
         except subprocess.TimeoutExpired:
             outcome="STOP_TIMEOUT"
         except OSError:
@@ -125,7 +130,10 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
         persist("WAIT_RETRY")
         if deadline is not None and deadline-clock() < delay+seconds:
             return persist("STOP_TOTAL_TIMEOUT")
-        sleeper(delay)
+        try:
+            sleeper(delay)
+        except KeyboardInterrupt:
+            return persist("STOP_INTERRUPTED")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

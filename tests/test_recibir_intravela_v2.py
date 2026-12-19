@@ -164,6 +164,20 @@ class Tests(unittest.TestCase):
         self.assertFalse(manifest["authorizes_learning"])
         self.assertTrue(manifest["evaluation_sealed"])
 
+    def test_deep_context_progress_flushes_without_changing_deadline(self):
+        iq,_,_=self.fake()
+        budget=DiskBudget(usage=lambda _:SimpleNamespace(free=10*GIB))
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,1,61,62,121,14401]), patch("recibir_intravela_v2.time.sleep"), patch("builtins.print") as output:
+            r=capture(iq,self.root,"s",14400,extended=True,deep_context=True,
+                      compression_level=6,disk_budget=budget)
+        messages=[call.args[0] for call in output.call_args_list]
+        self.assertEqual(len(messages),3)
+        for elapsed,remaining,message in ((0,14400,messages[0]),(61,14339,messages[1]),(121,14279,messages[2])):
+            self.assertIn(f"elapsed={elapsed}s",message)
+            self.assertIn(f"remaining={remaining}s",message)
+        self.assertTrue(all(call.kwargs["flush"] for call in output.call_args_list))
+        self.assertEqual(r["manifest"]["capture_state"],"COMPLETE")
+
     def test_unsubscribe_failure_rejects_capture(self):
         iq,ws,_=self.fake()
         original=ws.on_message
