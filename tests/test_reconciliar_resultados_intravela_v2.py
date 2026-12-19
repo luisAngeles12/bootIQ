@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from reconciliar_resultados_intravela_v2 import replay_diagnostics, later_reference, causal_replay
+from reconciliar_resultados_intravela_v2 import replay_diagnostics, later_reference, causal_replay, signal_quality
 
 from reconciliar_resultados_intravela_v2 import resumen, _candle_close
 
@@ -46,10 +46,10 @@ def replay_fixture():
     rows = []
     for seq,t in enumerate(range(59,1560),1):
         tick = (t+1)*NS
-        rows.append(dict(channel="candles-generated",asset="SYNTHETIC",
+        rows.append(dict(session="synthetic",channel="candles-generated",asset="SYNTHETIC",
             sequence=seq,monotonic_ns=tick,receive_ns=tick,
             processing_perf=dict(received_ns=tick,dequeued_ns=tick+1,normalized_ns=tick+2),
-            quality=dict(event_ns_candidate=tick,out_of_order=False,duplicate_in_cache=False),
+            quality=dict(event_ns_candidate=tick,timestamp_unit_candidate="ns",out_of_order=False,duplicate_in_cache=False),
             payload=dict(value=11.0,candles={"1":dict({"from":t},to=t+1,open=10,max=12,min=9)})))
     return rows
 
@@ -76,6 +76,9 @@ class CausalReplayTests(unittest.TestCase):
         self.assertEqual(signal["references"]["0"]["status"],"OBSERVED_REFERENCE_ONLY")
         self.assertEqual(signal["references"]["0"],self.forced_replay(rows)["signals"][0]["references"]["0"])
         self.assertNotIn("WIN",str(r))
+        self.assertEqual(r["signal_quality"]["candidates"],1)
+        self.assertEqual(signal["receipt_quality_windows"]["120"],"NO_DIAGNOSTIC_FLAG")
+        self.assertEqual(r["signal_quality"]["by_detector"]["BASE"]["120"],{"NO_DIAGNOSTIC_FLAG":1})
 
     def test_late_history_at_receipt_only(self):
         rows = replay_fixture()
@@ -98,6 +101,30 @@ class CausalReplayTests(unittest.TestCase):
             r = self.forced_replay(replay_fixture(),regime)
             self.assertEqual(r["coverage"]["blocked_regime"],1)
             self.assertEqual(r["signals"],[])
+
+    def test_quality_is_receipt_time_and_does_not_filter_candidates(self):
+        rows = replay_fixture()
+        entry = rows[1500-59]
+        rows[1501-59]["quality"]["out_of_order"] = True
+        candidates = [
+            dict(asset="SYNTHETIC",detector=name,entry_sequence=entry["sequence"])
+            for name in ("BASE","MECHA_V1")
+        ]
+        r = signal_quality(rows,candidates)
+        self.assertEqual(r["candidates"],2)
+        self.assertEqual(r["unique_entry_sequences"],1)
+        self.assertEqual(r["windows"]["120"],{"NO_DIAGNOSTIC_FLAG":2})
+        entry["quality"]["out_of_order"] = True
+        r = signal_quality(rows,candidates)
+        self.assertEqual(r["windows"]["5"],{"FLAGGED_CONTEXT":2})
+        self.assertEqual(len(candidates),2)
+
+    def test_quality_missing_or_wrong_sequence_fails(self):
+        rows = replay_fixture()
+        with self.assertRaisesRegex(ValueError,"SIGNAL_QUALITY_SEQUENCE_MISSING"):
+            signal_quality(rows,[dict(asset="SYNTHETIC",detector="BASE",entry_sequence=99999)])
+        with self.assertRaisesRegex(ValueError,"SIGNAL_QUALITY_STREAM_MISMATCH"):
+            signal_quality(rows,[dict(asset="OTHER",detector="BASE",entry_sequence=1)])
 
     def test_invalid_first_reference_not_skipped(self):
         rows = replay_fixture()

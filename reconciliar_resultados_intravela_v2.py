@@ -5,6 +5,7 @@ Development-only. It uses no broker settlement, payout, fill or order result.
 import argparse
 from bisect import bisect_right
 from auditar_procesamiento_intravela_v2 import summarize
+from ventanas_calidad_intravela_v2 import Windows, WINDOWS
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -246,6 +247,39 @@ def later_reference(observations, received, entry_row, minute, deadline):
                 receipt_after_deadline_ns=received[idx]-deadline)
 
 
+def signal_quality(rows, signals):
+    """Receipt-time annotations only; never filter a detector candidate."""
+    by_sequence = defaultdict(list)
+    for signal in signals:
+        by_sequence[signal["entry_sequence"]].append(signal)
+    engine = Windows()
+    totals = {str(w): Counter() for w in WINDOWS}
+    by_detector = {}
+    found = set()
+    for row in rows:
+        result = engine.add(row)
+        matches = by_sequence.get(result["sequence"], ())
+        if not matches:
+            continue
+        found.add(result["sequence"])
+        for signal in matches:
+            if signal["asset"] != result["stream"]:
+                raise ValueError("SIGNAL_QUALITY_STREAM_MISMATCH")
+            signal["receipt_quality_windows"] = dict(result["windows"])
+            counts = by_detector.setdefault(signal["detector"],
+                {str(w): Counter() for w in WINDOWS})
+            for window, status in result["windows"].items():
+                totals[window][status] += 1
+                counts[window][status] += 1
+    if found != set(by_sequence):
+        raise ValueError("SIGNAL_QUALITY_SEQUENCE_MISSING")
+    return dict(policy="RECEIPT_TIME_DIAGNOSTIC_ONLY", candidates=len(signals),
+                unique_entry_sequences=len(found),
+                windows={w: dict(c) for w,c in totals.items()},
+                by_detector={name: {w: dict(c) for w,c in counts.items()}
+                             for name,counts in sorted(by_detector.items())})
+
+
 def replay_diagnostics(rows):
     rows = list(rows)
     # Legacy or partially instrumented sessions are not eligible.
@@ -310,7 +344,8 @@ def replay_diagnostics(rows):
                     references=refs))
     return dict(coverage=dict(coverage),regimes=dict(regimes),
                 detector_diagnostics={k:dict(v) for k,v in diagnostics.items()},
-                budgets_ms=list(REPLAY_BUDGETS_MS),signals=signals)
+                budgets_ms=list(REPLAY_BUDGETS_MS),signals=signals,
+                signal_quality=signal_quality(rows, signals))
 
 
 def causal_replay(path):
@@ -330,6 +365,7 @@ def causal_replay(path):
                 limitations=["Retrospective window selection; no independent evaluation",
                     "Prefix equality tests normalized records, not live decision availability",
                     "Fixed total budgets after normalization; zero is an optimistic bound",
+                    "Signal quality is a receipt-time diagnostic, not a filter or proof of freshness",
                     "References only; no outcomes, payouts, fills or execution certification"])
 
 
