@@ -73,8 +73,18 @@ class EvidenciaIntravelaTests(unittest.TestCase):
             r = resumir(manifest)["EURUSD-OTC"]
             self.assertEqual(r["updates"], 2)
             self.assertEqual(r["volume_nonzero"], 0)
-            self.assertEqual(r["minutes_with_updates"], 2)
+            self.assertEqual(r["minutes_with_updates"], 1)
             self.assertEqual(r["median_spread"], 0.010000000000000009)
+
+    def test_counts_distinct_minute_buckets(self):
+        temp, manifest = self.write_capture()
+        with temp:
+            segment = manifest.parent / "segment.jsonl"
+            rows = list(leer_segmentos(manifest))
+            rows[0]["payload"]["candles"]["1"]["from"] = 119
+            rows[1]["payload"]["candles"]["1"]["from"] = 120
+            segment.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            self.assertEqual(resumir(manifest)["EURUSD-OTC"]["minutes_with_updates"], 2)
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ def resumir(path):
             high = float(candle["max"])
             low = float(candle["min"])
             volume = float(candle["volume"])
-            minute = int(candle["from"])
+            minute = int(candle["from"]) // 60
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
         g = por_activo[asset]
