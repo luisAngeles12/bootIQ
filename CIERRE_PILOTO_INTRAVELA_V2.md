@@ -73,3 +73,22 @@ Commits `9744bd7` (conteo de minutos) y `96bf9da` (anotación de calidad tempora
 ### Disposición
 
 Cierre de este diagnóstico aislado, no certificación de cobertura C8, frescura absoluta ni rentabilidad. Conservar la sesión íntegra exclusivamente como evidencia de desarrollo ya consumida; excluirla de evaluación independiente. No elegir filtros por esta muestra ni promover detectores. No autoriza operaciones, aprendizaje, captura prolongada C8 ni apertura de H. Mantener los vetos SUCIO/CAOTICO y producción intactos. Próximo trabajo: revisión de requisitos para captura de desarrollo prospectiva, auditoría de la frontera de todas las fuentes consumidas y admisión explícita de cualquier horizonte futuro según el protocolo independiente; no repetir este replay salvo regresión de código o verificación de integridad.
+
+
+## Anexo — Comparación direccional de cinco variantes con segmentos originales
+
+Ejecución directa en entorno de desarrollo (2026-12-19, AST), sin solicitar al operador otra ejecución. Código del commit `7299c4e8aff3f621adb49401264a618095f0cc4a`; misma sesión conocida `pilot_f15d0cc15b414e229917e3169e9c69d6`, manifest SHA256 indicado arriba. Se verificaron los segmentos y se ejecutó el replay completo con `--development-study` y `--extended-mecha-family`. Duración 8m06s. Sin modificar los detectores.
+
+Cobertura: 1046 ventanas evaluadas, 1021 idénticas a recepción, 25 incompletas a recepción, 1046 idénticas a normalización. Regímenes: RANGO 620, MIXTO 386, TENDENCIA_ALCISTA 23, TENDENCIA_BAJISTA 17. 34 ocurrencias de candidatos, 28 secuencias únicas. Resultados idénticos para los presupuestos 0/5/20/100 ms:
+
+| Detector | Candidatos | Coincidencia direccional | Discordancia | Plano | No verificado | Coincidencia sobre binarios |
+|---|---:|---:|---:|---:|---:|---:|
+| BASE | 17 | 8 | 8 | 1 | 0 | 50.00% |
+| MECHA V1 | 11 | 5 | 6 | 0 | 0 | 45.45% |
+| MECHA V2 | 0 | 0 | 0 | 0 | 0 | N/A |
+| MECHA V3 | 6 | 2 | 4 | 0 | 0 | 33.33% |
+| MECHA V4 | 0 | 0 | 0 | 0 | 0 | N/A |
+
+V3 retuvo seis de V1 en la misma dirección, eliminando tres coincidencias y dos discordancias. V2 rechazó las once de V1 (cinco CALIDAD_RESISTENCIA_INSUFICIENTE, cinco CALIDAD_SOPORTE_INSUFICIENTE, una RECUPERACION_ESTRUCTURAL_DEBIL). V4 rechazó las seis de V3 por ESTRUCTURA_INTERNA_NO_RECUPERADA. No sumar variantes superpuestas como operaciones independientes. Una segunda sesión presente en el ZIP no fue analizada ni incorporada: procedencia/partición sin confirmar.
+
+Disposición: ninguna variante alcanza 60% en este estudio ni el mínimo de evidencia para promoción. No ajustar geometría retrospectivamente para alcanzar un objetivo; explorar hipótesis de familias diferentes mediante partición de desarrollo explícita y congelar antes de evaluación independiente. Estos resultados son comparaciones de cotizaciones observadas, no resultados de órdenes, pagos, ejecución o certificación de frescura. No autoriza operaciones ni aprendizaje. No se modificaron vetos SUCIO/CAOTICO, código de producción ni reglas de selección.
