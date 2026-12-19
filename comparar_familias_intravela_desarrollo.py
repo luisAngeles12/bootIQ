@@ -10,6 +10,7 @@ import json
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from pathlib import Path
+from datetime import datetime, timezone
 
 from almacenar_intravela_v2 import verify, open_segment
 from auditar_minutos_intravela_v3 import reconstruir
@@ -91,14 +92,28 @@ def detect(history, regime, size):
     yield "EMA_ESTRUCTURAL_V1", pullback_ema_estructural(history)["direccion"]
     yield "EMA_ESTRUCTURAL_V2", pullback_ema_v2(history)["direccion"]
 
+def checked_manifest(path, expected_sha):
+    raw = (path / "manifest.json").read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha:
+        raise ValueError("DEVELOPMENT_MANIFEST_HASH_MISMATCH")
+    m = json.loads(raw)
+    if (m.get("status") != "DEVELOPMENT_ONLY"
+            or m.get("capture_state") != "COMPLETE"
+            or m.get("authorizes_trades") is not False
+            or m.get("authorizes_learning") is not False
+            or m.get("evaluation_sealed") is not True
+            or not isinstance(m.get("session"), str) or not m["session"]):
+        raise ValueError("UNSAFE_CAPTURE")
+    return m
+
+def utc_day(minute):
+    return datetime.fromtimestamp(minute, timezone.utc).date().isoformat()
+
 def compare(path, expected_sha):
     manifest_path = path / "manifest.json"
-    if hashlib.sha256(manifest_path.read_bytes()).hexdigest() != expected_sha:
-        raise ValueError("DEVELOPMENT_MANIFEST_HASH_MISMATCH")
-    m = verify(path)
-    if (m.get("capture_state") != "COMPLETE" or m.get("authorizes_trades") is not False
-            or m.get("authorizes_learning") is not False or m.get("evaluation_sealed") is not True):
-        raise ValueError("UNSAFE_CAPTURE")
+    m = checked_manifest(path, expected_sha)
+    if verify(path) != m:
+        raise ValueError("DEVELOPMENT_MANIFEST_CHANGED")
     rows = []
     for segment in m["segments"]:
         with open_segment(path / segment["file"], "rt") as handle:
@@ -115,12 +130,20 @@ def compare(path, expected_sha):
     for r in rows:
         if r["channel"] == "candles-generated":
             groups[r["asset"]].append(r)
+    events = [r["quality"]["event_ns_candidate"] for r in rows
+              if r["channel"] == "candles-generated"
+              and type(r["quality"]["event_ns_candidate"]) is int]
+    if not events or min(events) <= 0:
+        raise ValueError("NO_MARKET_EVENT_SPAN")
+    market_event_span_ns = [min(events), max(events)]
+    del events
     bars_by_asset = reconstruir(rows, quote_metadata=True)
     output = {}
     for size, names in FAMILIES.items():
         coverage = Counter()
         regimes = Counter()
         by_asset = defaultdict(Counter)
+        by_day = defaultdict(Counter)
         counts = {name:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for name in names}
         signals = []
         for asset,bars in sorted(bars_by_asset.items()):
@@ -132,6 +155,8 @@ def compare(path, expected_sha):
                 if any(b["from"]-a["from"] != 60 for a,b in zip(history,history[1:]+[target])):
                     continue
                 coverage["windows"] += 1
+                day = utc_day(target["from"])
+                by_day[day]["windows"] += 1
                 entry = target.get("entry_observation")
                 if not entry:
                     coverage["missing_entry"] += 1
@@ -151,6 +176,7 @@ def compare(path, expected_sha):
                     coverage["blocked_regime"] += 1
                     continue
                 coverage["evaluated"] += 1
+                by_day[day]["evaluated"] += 1
                 by_asset[asset]["evaluated"] += 1
                 for name,direction in detect(causal,regime,size):
                     if direction is None:
@@ -168,18 +194,105 @@ def compare(path, expected_sha):
                     by_asset[asset][name]+=1
         output[str(size)] = dict(coverage=dict(coverage),regimes=dict(regimes),
             by_asset={a:dict(c) for a,c in by_asset.items()},
+            by_utc_day={d:dict(c) for d,c in sorted(by_day.items())},
             detectors={n:{b:dict(candidates=sum(c.values()),**{k:c[k] for k in LABELS})
                           for b,c in budgets.items()} for n,budgets in counts.items()},
             signals=signals,unique_entry_sequences=len({s["entry_sequence"] for s in signals}))
     if hashlib.sha256(manifest_path.read_bytes()).hexdigest() != expected_sha:
         raise ValueError("DEVELOPMENT_MANIFEST_CHANGED")
     return dict(session=m["session"],manifest_sha256=expected_sha,
+                market_event_span_ns=market_event_span_ns,
                 status="DEVELOPMENT_DIRECTIONAL_STUDY_ONLY",authorizes_trades=False,
                 authorizes_learning=False,evaluation_sealed=True,windows=output)
 
+def compare_batch(plan_path):
+    """Explicitly authorized development manifests only; never discover captures."""
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    if (not isinstance(plan, dict) or plan.get("purpose") != "DEVELOPMENT_ONLY"
+            or not isinstance(plan.get("sessions"), list) or not plan["sessions"]):
+        raise ValueError("INVALID_DEVELOPMENT_BATCH_PLAN")
+    admitted = []
+    identities, hashes = set(), set()
+    for item in plan["sessions"]:
+        if (not isinstance(item, dict) or set(item) != {"path","manifest_sha256"}
+                or not isinstance(item["path"], str)
+                or not isinstance(item["manifest_sha256"], str)):
+            raise ValueError("INVALID_DEVELOPMENT_BATCH_ENTRY")
+        path = (plan_path.parent / item["path"]).resolve()
+        sha = item["manifest_sha256"]
+        m = checked_manifest(path, sha)
+        if m["session"] in identities or sha in hashes:
+            raise ValueError("DUPLICATE_DEVELOPMENT_SESSION")
+        identities.add(m["session"])
+        hashes.add(sha)
+        admitted.append((path,sha))
+    # Each session has its own complete prefix and warmup; never concatenate.
+    reports = [compare(path,sha) for path,sha in admitted]
+    reports.sort(key=lambda r:r["market_event_span_ns"][0])
+    for prev,cur in zip(reports,reports[1:]):
+        if cur["market_event_span_ns"][0]//(60*10**9) <= prev["market_event_span_ns"][1]//(60*10**9):
+            raise ValueError("OVERLAPPING_DEVELOPMENT_SESSIONS")
+
+    output = {}
+    for size,names in FAMILIES.items():
+        coverage, regimes = Counter(), Counter()
+        by_day = defaultdict(Counter)
+        by_asset = defaultdict(Counter)
+        totals = {n:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for n in names}
+        day_labels = defaultdict(lambda:{n:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for n in names})
+        unique_minutes, unique_asset_minutes = set(), set()
+        total_sequences = 0
+        for report in reports:
+            w = report["windows"][str(size)]
+            coverage.update(w["coverage"])
+            regimes.update(w["regimes"])
+            for a,c in w["by_asset"].items():
+                by_asset[a].update(c)
+            for d,c in w["by_utc_day"].items():
+                by_day[d].update(c)
+            for n,budgets in w["detectors"].items():
+                for b,c in budgets.items():
+                    totals[n][b].update(c)
+            total_sequences += w["unique_entry_sequences"]
+            for signal in w["signals"]:
+                day = utc_day(signal["minute"])
+                unique_minutes.add(signal["minute"])
+                unique_asset_minutes.add((signal["asset"],signal["minute"]))
+                for b,label in signal["labels"].items():
+                    day_labels[day][signal["detector"]][b][label] += 1
+        # Include every day with eligible windows, even if no detector emitted.
+        daily = {}
+        for d,c in sorted(by_day.items()):
+            daily[d] = dict(coverage=dict(c),detectors={
+                n:{b:dict(candidates=sum(v.values()),**{k:v[k] for k in LABELS})
+                   for b,v in counts.items()} for n,counts in day_labels[d].items()})
+        output[str(size)] = dict(coverage=dict(coverage),regimes=dict(regimes),
+            by_asset={a:dict(c) for a,c in sorted(by_asset.items())},
+            detectors={n:{b:{k:c[k] for k in ("candidates",*LABELS)}
+                       for b,c in budgets.items()} for n,budgets in totals.items()},
+            by_utc_day=daily,eligible_utc_days=sum(c["evaluated"]>0 for c in by_day.values()),
+            unique_session_entry_sequences=total_sequences,
+            unique_signal_minutes=len(unique_minutes),
+            unique_signal_asset_minutes=len(unique_asset_minutes))
+    return dict(status="DEVELOPMENT_BATCH_DIRECTIONAL_ONLY",authorizes_trades=False,
+                authorizes_learning=False,evaluation_sealed=True,
+                sessions=reports,windows=output,
+                limitations=["Sessions are not joined; context resets per session",
+                             "Overlapping detector signals and assets are not independent outcomes",
+                             "Observed directional comparisons only; not broker outcomes or independent validation"])
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("session",type=Path)
-    parser.add_argument("--development-sha",required=True)
+    parser.add_argument("session",type=Path,nargs="?")
+    parser.add_argument("--development-sha")
+    parser.add_argument("--batch-plan",type=Path)
     args=parser.parse_args()
-    print(json.dumps(compare(args.session,args.development_sha),indent=2))
+    if args.batch_plan:
+        if args.session is not None or args.development_sha is not None:
+            parser.error("--batch-plan cannot be combined with a single session")
+        result=compare_batch(args.batch_plan)
+    else:
+        if args.session is None or args.development_sha is None:
+            parser.error("session and --development-sha required")
+        result=compare(args.session,args.development_sha)
+    print(json.dumps(result,indent=2))
