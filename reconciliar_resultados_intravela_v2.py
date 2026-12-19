@@ -17,6 +17,8 @@ from almacenar_intravela_v2 import verify, open_segment
 from contexto_mercado_fresco import diagnosticar_contexto
 from estrategia_rechazo_mecha_v1 import rechazo_mecha
 from estrategia_rechazo_mecha_v2 import rechazo_mecha_v2
+from estrategia_rechazo_mecha_v3 import rechazo_mecha_v3
+from estrategia_rechazo_mecha_v4 import rechazo_mecha_v4
 from estrategias_contexto_fresco import rechazo_zona
 
 
@@ -314,7 +316,7 @@ def development_label(reference, target, by_seq, asset, direction):
     return "DIRECTIONAL_MATCH" if (last>first)==(direction=="call") else "DIRECTIONAL_MISMATCH"
 
 
-def replay_diagnostics(rows, *, development_study=False):
+def replay_diagnostics(rows, *, development_study=False, extended_mecha_family=False):
     rows = list(rows)
     # Legacy or partially instrumented sessions are not eligible.
     processing = summarize(rows, high_resolution=True)["total"]
@@ -333,7 +335,10 @@ def replay_diagnostics(rows, *, development_study=False):
         if r["channel"] == "candles-generated":
             groups[r["asset"]].append(r)
     coverage, regimes = Counter(), Counter()
-    diagnostics = {n:Counter() for n in ("BASE","MECHA_V1","MECHA_V2")}
+    detector_names = ("BASE","MECHA_V1","MECHA_V2")
+    if extended_mecha_family:
+        detector_names += ("MECHA_V3","MECHA_V4")
+    diagnostics = {n:Counter() for n in detector_names}
     reasons = {n:{"candidate":Counter(),"no_signal":Counter()} for n in diagnostics}
     by_regime = defaultdict(lambda: {n:Counter() for n in diagnostics})
     v2_retention = Counter()
@@ -370,6 +375,9 @@ def replay_diagnostics(rows, *, development_study=False):
             results = (("BASE",rechazo_zona(causal,regime)),
                        ("MECHA_V1",rechazo_mecha(causal)),
                        ("MECHA_V2",rechazo_mecha_v2(causal)))
+            if extended_mecha_family:
+                results += (("MECHA_V3",rechazo_mecha_v3(causal)),
+                            ("MECHA_V4",rechazo_mecha_v4(causal)))
             for name,result in results:
                 direction = result["direccion"]
                 reason = result.get("razon")
@@ -420,6 +428,8 @@ def replay_diagnostics(rows, *, development_study=False):
                     "v2_given_v1":{k:v2_retention[k] for k in ("v1_candidates",
                         "v2_no_signal","v2_same_direction","v2_different_direction","v2_without_v1")},
                     "v2_rejection_reasons_given_v1":dict(v2_rejections_given_v1)})
+    if extended_mecha_family:
+        report["comparison_family"] = "EXPLICIT_MECHA_V1_TO_V4_PLUS_BASE"
     if development_study:
         report["development_study"] = dict(
             policy="OBSERVED_DIRECTION_ONLY_NOT_BROKER_OUTCOME",
@@ -429,7 +439,7 @@ def replay_diagnostics(rows, *, development_study=False):
     return report
 
 
-def causal_replay(path, *, development_sha=None):
+def causal_replay(path, *, development_sha=None, extended_mecha_family=False):
     path = Path(path)
     if development_sha is not None:
         if (not isinstance(development_sha,str) or len(development_sha)!=64
@@ -446,7 +456,8 @@ def causal_replay(path, *, development_sha=None):
             with open_segment(path / segment["file"], "rt") as handle:
                 for line in handle:
                     yield json.loads(line)
-    report = replay_diagnostics(rows(),development_study=development_sha is not None)
+    report = replay_diagnostics(rows(),development_study=development_sha is not None,
+                                extended_mecha_family=extended_mecha_family)
     if development_sha is not None and hashlib.sha256((path/"manifest.json").read_bytes()).hexdigest()!=development_sha:
         raise ValueError("DEVELOPMENT_MANIFEST_CHANGED")
     return dict(session=m["session"],status="DEVELOPMENT_DIRECTIONAL_STUDY_ONLY" if development_sha is not None else "CAUSAL_REPLAY_DIAGNOSTIC_ONLY",
@@ -468,8 +479,13 @@ def main():
     mode.add_argument("--causal-replay", action="store_true", help="Offline causal references only; no outcome scoring")
     mode.add_argument("--observed-proxy", action="store_true", help="Offline directional research only; no execution certification")
     mode.add_argument("--development-study", metavar="MANIFEST_SHA256", help="Explicit sealed development-only directional quote comparisons")
+    parser.add_argument("--extended-mecha-family", action="store_true",
+                        help="Include existing V3 and V4 only on the same causal 24-bar windows")
     args = parser.parse_args()
-    result = (causal_replay(args.session,development_sha=args.development_study)
+    if args.extended_mecha_family and not (args.causal_replay or args.development_study is not None):
+        parser.error("--extended-mecha-family requires --causal-replay or --development-study")
+    result = (causal_replay(args.session,development_sha=args.development_study,
+                            extended_mecha_family=args.extended_mecha_family)
               if args.causal_replay or args.development_study is not None
               else reconciliar(args.session, observed_proxy=args.observed_proxy))
     print(json.dumps(result, indent=2, allow_nan=False))

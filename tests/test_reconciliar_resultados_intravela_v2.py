@@ -140,6 +140,40 @@ class CausalReplayTests(unittest.TestCase):
             self.assertEqual(study["detector_diagnostics"],normal["detector_diagnostics"])
             self.assertNotIn("development_study",normal)
 
+    def test_extended_family_is_opt_in_and_same_context(self):
+        module="reconciliar_resultados_intravela_v2."
+        yes=dict(operable=False,direccion="call",razon="TEST_V3")
+        no=dict(operable=False,direccion=None,razon="TEST_V4")
+        with patch(module+"rechazo_mecha_v3",return_value=yes) as v3, patch(module+"rechazo_mecha_v4",return_value=no) as v4:
+            default=replay_diagnostics(replay_fixture())
+            v3.assert_not_called()
+            v4.assert_not_called()
+            expanded=replay_diagnostics(replay_fixture(),development_study=True,extended_mecha_family=True)
+            v3.assert_called_once()
+            v4.assert_called_once()
+            self.assertEqual(v3.call_args.args[0],v4.call_args.args[0])
+            self.assertEqual(len(v3.call_args.args[0]),24)
+        self.assertNotIn("comparison_family",default)
+        self.assertEqual(expanded["coverage"],default["coverage"])
+        self.assertEqual(expanded["comparison_family"],"EXPLICIT_MECHA_V1_TO_V4_PLUS_BASE")
+        for name in ("BASE","MECHA_V1","MECHA_V2"):
+            self.assertEqual(expanded["detector_diagnostics"][name],default["detector_diagnostics"][name])
+        self.assertEqual(expanded["detector_diagnostics"]["MECHA_V3"],{"call":1})
+        self.assertEqual(expanded["detector_diagnostics"]["MECHA_V4"],{"NO_SIGNAL":1})
+        self.assertEqual(expanded["development_study"]["detectors"]["MECHA_V3"]["0"]["FLAT"],1)
+        self.assertEqual(expanded["detector_reason_diagnostics"]["by_detector"]["MECHA_V4"]["no_signal"],{"TEST_V4":1})
+        self.assertEqual(expanded["signal_quality"]["by_detector"]["MECHA_V3"]["5"],{"NO_DIAGNOSTIC_FLAG":1})
+
+    def test_extended_family_respects_veto_before_detector_invocation(self):
+        module="reconciliar_resultados_intravela_v2."
+        for regime in ("SUCIO","CAOTICO"):
+            with patch(module+"diagnosticar_contexto",return_value={"estado":regime}), patch(module+"rechazo_mecha_v3") as v3, patch(module+"rechazo_mecha_v4") as v4:
+                r=replay_diagnostics(replay_fixture(),extended_mecha_family=True)
+                v3.assert_not_called()
+                v4.assert_not_called()
+            self.assertEqual(r["coverage"]["blocked_regime"],1)
+            self.assertEqual(r["signals"],[])
+
     def test_explicit_development_directional_study(self):
         rows = replay_fixture()
         rows[-1]["payload"]["value"] = 12.0
