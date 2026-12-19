@@ -116,6 +116,61 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"SOURCE_COVERAGE_MISMATCH"):
             p.preparar(self.root,self.output)
 
+    def development_session(self, complete=True, unresolved=False):
+        from esquema_intravela_v2 import normalize
+        from almacenar_intravela_v2 import SegmentWriter
+        t=1797651060
+        ns=10**9
+        w=SegmentWriter(self.root/"intravela","test_session",compression_level=6)
+        msg=dict(name="candles-generated",msg=dict(active_id=1,at=(t+1)*ns if not unresolved else 1,
+            bid=10,ask=11,value=10,candles={"60":{"from":t,"to":t+60}}))
+        w.append(normalize(json.dumps(msg),ids={"1":p.ACTIVOS[0]},
+                           receive_ns=(t+1)*ns,monotonic_ns=1,session="test_session",sequence=1))
+        w.finish(complete=complete)
+        return w.path,p.digest((w.path/"manifest.json").read_bytes()),t
+
+    def test_audit_boundary_respects_explicit_sources_and_close(self):
+        future=self.root/"capture_future"
+        future.mkdir()
+        (future/"manifest.json").write_text("INVALID JSON",encoding="utf-8")
+        path,sha,t=self.development_session()
+        before={f:f.read_bytes() for f in path.iterdir()}
+        r=p.auditar_frontera(self.root,[(path,sha)])
+        self.assertEqual(r["max_timestamp_ns"],(t+60)*10**9)
+        self.assertEqual(r["minimum_next_m1_start"],t+120)
+        self.assertEqual(len(r["sources"]),2)
+        self.assertFalse(r["global_boundary_certified"])
+        self.assertFalse(r["authorizes_collection"])
+        self.assertFalse(r["authorizes_learning"])
+        self.assertFalse(r["authorizes_trades"])
+        self.assertTrue(r["evaluation_sealed"])
+        self.assertFalse(self.output.exists())
+        self.assertEqual(before,{f:f.read_bytes() for f in path.iterdir()})
+
+    def test_audit_boundary_rejects_digest_and_duplicates(self):
+        path,sha,_=self.development_session()
+        with self.assertRaisesRegex(ValueError,"INTRAVELA_MANIFEST_HASH_MISMATCH"):
+            p.auditar_frontera(self.root,[(path,"0"*64)])
+        with self.assertRaisesRegex(ValueError,"DUPLICATE_DEVELOPMENT_SESSION"):
+            p.auditar_frontera(self.root,[(path,sha),(path,sha)])
+
+    def test_audit_boundary_rejects_incomplete(self):
+        path,sha,_=self.development_session(complete=False)
+        with self.assertRaisesRegex(ValueError,"INVALID_OR_INCOMPLETE_MANIFEST"):
+            p.auditar_frontera(self.root,[(path,sha)])
+
+    def test_audit_boundary_unresolved_time_fails_closed(self):
+        path,sha,_=self.development_session(unresolved=True)
+        with self.assertRaisesRegex(ValueError,"UNRESOLVED_DEVELOPMENT_TIMESTAMP"):
+            p.auditar_frontera(self.root,[(path,sha)])
+
+    def test_audit_m1_only_not_global(self):
+        r=p.auditar_frontera(self.root)
+        self.assertEqual(r["max_timestamp_ns"],(p.FRONTERA+240)*10**9)
+        self.assertEqual(r["minimum_next_m1_start"],p.FRONTERA+300)
+        self.assertFalse(r["global_boundary_certified"])
+        self.assertEqual(len(r["sources"]),1)
+
     def test_existing_output(self):
         p.preparar(self.root,self.output)
         with self.assertRaisesRegex(FileExistsError,"OUTPUT_EXISTS"):
