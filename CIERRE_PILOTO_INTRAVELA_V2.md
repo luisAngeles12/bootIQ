@@ -40,3 +40,36 @@ Do not change production bot, thresholds, market blocks or execution protocol ba
 5. Reserve later independent evaluation under PROTOCOLO_VALIDACION_INDEPENDIENTE.md; no outcome-driven changes after freeze.
 
 C.8 prolonged collection NOT authorized by this document. No changes to production operation.
+
+
+## Anexo — Captura aislada de contexto profundo, 2026-12-18/19
+
+Evidencia de consola aportada por el operador en Windows, no segmentos crudos alojados en GitHub. No modifica el cierre anterior ni autoriza C8.
+
+- Captura PRACTICE independiente: `pilot_f15d0cc15b414e229917e3169e9c69d6`, 14400 s, un intento ACCEPTED.
+- Manifest SHA256: `f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c`.
+- 233416 registros (219212 de mercado, 14204 timeSync), 24 segmentos, 30550197 bytes comprimidos. Balance inicial/final 8398.5.
+- Última recepción informada: 1797651086933688700 ns. Es una frontera conocida de esta sesión, no el máximo certificado de todas las fuentes consumidas.
+- 143 intervalos globales almacenados >1 s, 4 >5 s, máximo 12.484 s; las cuatro pausas suman 30.858 s, con los seis canales observados acotados por registros anteriores y posteriores. Offset relativo máximo ~38.7 s, no latencia absoluta ni atribución causal de origen.
+- 225157 registros sin alerta diagnóstica y 8259 marcados; sin resolución de timestamps pendiente ni regresiones de reloj local reportadas.
+- 233416/233416 registros instrumentados: recepción a normalización media 3.341 ms, P95 10.5542 ms, P99 30.4575 ms; 6 casos >1000 ms.
+- Reconstrucción retrospectiva estricta: 1190 minutos completos, 1046 ventanas contiguas 24+1; cuatro activos con 239 minutos cada uno, AUDUSD con 234.
+- Replay causal diagnóstico: 1021 contextos idénticos al recibir y 25 incompletos; 1046 idénticos al normalizar. BASE 17 candidatos (8 call, 9 put), MECHA V1 11 (6 call, 5 put), MECHA V2 0. Los 28 candidatos corresponden a 28 secuencias únicas. Sin evaluación independiente ni resultados de órdenes.
+- Referencias posteriores observadas en los 28 candidatos para los cuatro presupuestos 0/5/20/100 ms; 27/28 difieren del valor inicial incluso a 0 ms. No certifican precio ejecutable, settlement o latencia.
+
+### Regresión de anotación temporal
+
+Commits `9744bd7` (conteo de minutos) y `96bf9da` (anotación de calidad temporal en replay). El operador confirmó 3/3 y 11/11 pruebas focalizadas respectivamente; 26/26 pruebas relacionadas aprobadas en entorno de desarrollo antes del segundo commit. La reproducción posterior conserva los 1046 contextos y 28 candidatos, y coincide con el cruce manual:
+
+| Ventana de recepción | Sin alerta | Con alerta | BASE sin alerta | MECHA V1 sin alerta |
+|---:|---:|---:|---:|---:|
+| 5 s | 28 | 0 | 17 | 11 |
+| 10 s | 27 | 1 | 17 | 10 |
+| 15 s | 25 | 3 | 16 | 9 |
+| 30 s | 22 | 6 | 15 | 7 |
+| 60 s | 19 | 9 | 13 | 6 |
+| 120 s | 16 | 12 | 12 | 4 |
+
+### Disposición
+
+Cierre de este diagnóstico aislado, no certificación de cobertura C8, frescura absoluta ni rentabilidad. Conservar la sesión íntegra exclusivamente como evidencia de desarrollo ya consumida; excluirla de evaluación independiente. No elegir filtros por esta muestra ni promover detectores. No autoriza operaciones, aprendizaje, captura prolongada C8 ni apertura de H. Mantener los vetos SUCIO/CAOTICO y producción intactos. Próximo trabajo: revisión de requisitos para captura de desarrollo prospectiva, auditoría de la frontera de todas las fuentes consumidas y admisión explícita de cualquier horizonte futuro según el protocolo independiente; no repetir este replay salvo regresión de código o verificación de integridad.
