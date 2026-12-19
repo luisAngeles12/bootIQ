@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from reconciliar_resultados_intravela_v2 import replay_diagnostics, later_reference, causal_replay, signal_quality
+from reconciliar_resultados_intravela_v2 import replay_diagnostics, later_reference, causal_replay, signal_quality, development_label
 
 from reconciliar_resultados_intravela_v2 import resumen, _candle_close
 
@@ -55,7 +55,7 @@ def replay_fixture():
 
 
 class CausalReplayTests(unittest.TestCase):
-    def forced_replay(self, rows, regime="RANGO"):
+    def forced_replay(self, rows, regime="RANGO", development_study=False):
         signal = dict(operable=False,direccion="call",razon="TEST")
         none = dict(operable=False,direccion=None,razon="TEST")
         module = "reconciliar_resultados_intravela_v2."
@@ -63,7 +63,7 @@ class CausalReplayTests(unittest.TestCase):
              patch(module+"rechazo_zona",return_value=signal), \
              patch(module+"rechazo_mecha",return_value=none), \
              patch(module+"rechazo_mecha_v2",return_value=none):
-            return replay_diagnostics(rows)
+            return replay_diagnostics(rows, development_study=development_study)
 
     def test_replay_context_and_deterministic_reference(self):
         rows = replay_fixture()
@@ -76,9 +76,46 @@ class CausalReplayTests(unittest.TestCase):
         self.assertEqual(signal["references"]["0"]["status"],"OBSERVED_REFERENCE_ONLY")
         self.assertEqual(signal["references"]["0"],self.forced_replay(rows)["signals"][0]["references"]["0"])
         self.assertNotIn("WIN",str(r))
+        self.assertNotIn("development_study",r)
         self.assertEqual(r["signal_quality"]["candidates"],1)
         self.assertEqual(signal["receipt_quality_windows"]["120"],"NO_DIAGNOSTIC_FLAG")
         self.assertEqual(r["signal_quality"]["by_detector"]["BASE"]["120"],{"NO_DIAGNOSTIC_FLAG":1})
+
+    def test_explicit_development_directional_study(self):
+        rows = replay_fixture()
+        rows[-1]["payload"]["value"] = 12.0
+        r = self.forced_replay(rows,development_study=True)
+        for budget, counts in r["development_study"]["detectors"]["BASE"].items():
+            self.assertEqual(counts["candidates"],1)
+            self.assertEqual(counts["DIRECTIONAL_MATCH"],1)
+            self.assertEqual(counts["UNVERIFIED"],0)
+        self.assertEqual(r["development_study"]["detectors"]["MECHA_V2"]["0"]["candidates"],0)
+        self.assertEqual(r["coverage"]["evaluated"],1)
+        self.assertNotIn("PNL",str(r))
+        rows[-1]["payload"]["value"] = 10.0
+        r = self.forced_replay(rows,development_study=True)
+        self.assertEqual(r["development_study"]["detectors"]["BASE"]["0"]["DIRECTIONAL_MISMATCH"],1)
+        rows[-1]["payload"]["value"] = 11.0
+        r = self.forced_replay(rows,development_study=True)
+        self.assertEqual(r["development_study"]["detectors"]["BASE"]["0"]["FLAT"],1)
+
+    def test_unverified_quote_does_not_count_as_directional_result(self):
+        rows = replay_fixture()
+        with patch("reconciliar_resultados_intravela_v2.later_reference",return_value={"status":"QUOTE_UNVERIFIED"}):
+            r = self.forced_replay(rows,development_study=True)
+        self.assertEqual(r["development_study"]["detectors"]["BASE"]["0"]["candidates"],1)
+        self.assertEqual(r["development_study"]["detectors"]["BASE"]["0"]["UNVERIFIED"],1)
+        self.assertEqual(r["development_study"]["detectors"]["BASE"]["0"]["DIRECTIONAL_MATCH"],0)
+
+    def test_study_requires_exact_manifest(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp)/"manifest.json").write_text("{}")
+            with patch("reconciliar_resultados_intravela_v2.verify") as verify:
+                with self.assertRaisesRegex(ValueError,"DEVELOPMENT_MANIFEST_HASH_MISMATCH"):
+                    causal_replay(tmp,development_sha="0"*64)
+                verify.assert_not_called()
 
     def test_late_history_at_receipt_only(self):
         rows = replay_fixture()

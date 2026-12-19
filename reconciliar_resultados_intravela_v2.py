@@ -9,6 +9,7 @@ from ventanas_calidad_intravela_v2 import Windows, WINDOWS
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
+import hashlib
 from math import isfinite
 from auditar_minutos_intravela_v3 import reconstruir
 
@@ -280,7 +281,40 @@ def signal_quality(rows, signals):
                              for name,counts in sorted(by_detector.items())})
 
 
-def replay_diagnostics(rows):
+def development_label(reference, target, by_seq, asset, direction):
+    """Compare observed quotes only, never an order or settlement."""
+    if reference.get("status")!="OBSERVED_REFERENCE_ONLY":
+        return "UNVERIFIED"
+    close = target.get("close_observation")
+    if not isinstance(close,dict):
+        return "UNVERIFIED"
+    entry_row = by_seq.get(reference.get("sequence"))
+    close_row = by_seq.get(close.get("sequence"))
+    if not entry_row or not close_row or direction not in ("call","put"):
+        return "UNVERIFIED"
+    if entry_row["asset"]!=asset or close_row["asset"]!=asset:
+        return "UNVERIFIED"
+    eq,cq=entry_row["quality"],close_row["quality"]
+    e,c=eq["event_ns_candidate"],cq["event_ns_candidate"]
+    end=target["end"]*10**9
+    candle=close_row["payload"].get("candles",{}).get("1",{})
+    first,last=reference.get("value"),close.get("value")
+    if (any(q.get("out_of_order") or q.get("duplicate_in_cache") for q in (eq,cq))
+        or type(e) is not int or type(c) is not int
+        or not target["from"]*10**9<=e<end<=c<end+10**9
+        or entry_row["sequence"]>=close_row["sequence"]
+        or entry_row["processing_perf"]["received_ns"]>=close_row["processing_perf"]["received_ns"]
+        or candle.get("from")!=target["end"]-1 or candle.get("to")!=target["end"]
+        or any(type(v) not in (int,float) or not isfinite(v) for v in (first,last))
+        or entry_row["payload"]["value"]!=first or close_row["payload"]["value"]!=last
+        or close.get("event_ns")!=c or target["close"]!=last):
+        return "UNVERIFIED"
+    if last==first:
+        return "FLAT"
+    return "DIRECTIONAL_MATCH" if (last>first)==(direction=="call") else "DIRECTIONAL_MISMATCH"
+
+
+def replay_diagnostics(rows, *, development_study=False):
     rows = list(rows)
     # Legacy or partially instrumented sessions are not eligible.
     processing = summarize(rows, high_resolution=True)["total"]
@@ -301,6 +335,7 @@ def replay_diagnostics(rows):
     coverage, regimes = Counter(), Counter()
     diagnostics = {n:Counter() for n in ("BASE","MECHA_V1","MECHA_V2")}
     signals = []
+    study = {n:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for n in diagnostics}
     for asset,bars in sorted(reconstruir(rows, quote_metadata=True).items()):
         observations = groups[asset]
         ticks = [r["processing_perf"]["received_ns"] for r in observations]
@@ -339,17 +374,37 @@ def replay_diagnostics(rows):
                     continue
                 refs = {str(b):later_reference(observations,ticks,row,target["from"],
                         perf["normalized_ns"]+b*10**6) for b in REPLAY_BUDGETS_MS}
-                signals.append(dict(asset=asset,minute=target["from"],detector=name,
+                signal = dict(asset=asset,minute=target["from"],detector=name,
                     direction=direction,entry_sequence=seq,entry_reference=entry["value"],
-                    references=refs))
-    return dict(coverage=dict(coverage),regimes=dict(regimes),
+                    references=refs)
+                if development_study:
+                    labels = {b:development_label(ref,target,by_seq,asset,direction)
+                              for b,ref in refs.items()}
+                    signal["development_directional_labels"] = labels
+                    for b,label in labels.items():
+                        study[name][b][label] += 1
+                signals.append(signal)
+    report = dict(coverage=dict(coverage),regimes=dict(regimes),
                 detector_diagnostics={k:dict(v) for k,v in diagnostics.items()},
                 budgets_ms=list(REPLAY_BUDGETS_MS),signals=signals,
                 signal_quality=signal_quality(rows, signals))
+    if development_study:
+        report["development_study"] = dict(
+            policy="OBSERVED_DIRECTION_ONLY_NOT_BROKER_OUTCOME",
+            detectors={n:{b:dict(candidates=sum(counts.values()),
+                **{k:counts[k] for k in ("DIRECTIONAL_MATCH","DIRECTIONAL_MISMATCH","FLAT","UNVERIFIED")})
+                for b,counts in budgets.items()} for n,budgets in study.items()})
+    return report
 
 
-def causal_replay(path):
+def causal_replay(path, *, development_sha=None):
     path = Path(path)
+    if development_sha is not None:
+        if (not isinstance(development_sha,str) or len(development_sha)!=64
+            or any(c not in "0123456789abcdef" for c in development_sha)):
+            raise ValueError("INVALID_DEVELOPMENT_MANIFEST_HASH")
+        if hashlib.sha256((path/"manifest.json").read_bytes()).hexdigest()!=development_sha:
+            raise ValueError("DEVELOPMENT_MANIFEST_HASH_MISMATCH")
     m = verify(path)
     if (m.get("capture_state") != "COMPLETE" or m.get("authorizes_trades") is not False
         or m.get("authorizes_learning") is not False or m.get("evaluation_sealed") is not True):
@@ -359,14 +414,19 @@ def causal_replay(path):
             with open_segment(path / segment["file"], "rt") as handle:
                 for line in handle:
                     yield json.loads(line)
-    return dict(session=m["session"],status="CAUSAL_REPLAY_DIAGNOSTIC_ONLY",
+    report = replay_diagnostics(rows(),development_study=development_sha is not None)
+    if development_sha is not None and hashlib.sha256((path/"manifest.json").read_bytes()).hexdigest()!=development_sha:
+        raise ValueError("DEVELOPMENT_MANIFEST_CHANGED")
+    return dict(session=m["session"],status="DEVELOPMENT_DIRECTIONAL_STUDY_ONLY" if development_sha is not None else "CAUSAL_REPLAY_DIAGNOSTIC_ONLY",
                 authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
-                **replay_diagnostics(rows()),
+                **report,
                 limitations=["Retrospective window selection; no independent evaluation",
                     "Prefix equality tests normalized records, not live decision availability",
                     "Fixed total budgets after normalization; zero is an optimistic bound",
                     "Signal quality is a receipt-time diagnostic, not a filter or proof of freshness",
-                    "References only; no outcomes, payouts, fills or execution certification"])
+                    ("Development observed directional comparisons only; no broker outcomes, payouts, fills or execution certification"
+                     if development_sha is not None else
+                     "References only; no outcomes, payouts, fills or execution certification")])
 
 
 def main():
@@ -375,8 +435,11 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--causal-replay", action="store_true", help="Offline causal references only; no outcome scoring")
     mode.add_argument("--observed-proxy", action="store_true", help="Offline directional research only; no execution certification")
+    mode.add_argument("--development-study", metavar="MANIFEST_SHA256", help="Explicit sealed development-only directional quote comparisons")
     args = parser.parse_args()
-    result = causal_replay(args.session) if args.causal_replay else reconciliar(args.session, observed_proxy=args.observed_proxy)
+    result = (causal_replay(args.session,development_sha=args.development_study)
+              if args.causal_replay or args.development_study is not None
+              else reconciliar(args.session, observed_proxy=args.observed_proxy))
     print(json.dumps(result, indent=2, allow_nan=False))
 
 
