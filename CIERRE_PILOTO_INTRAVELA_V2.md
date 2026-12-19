@@ -92,3 +92,24 @@ Cobertura: 1046 ventanas evaluadas, 1021 idénticas a recepción, 25 incompletas
 V3 retuvo seis de V1 en la misma dirección, eliminando tres coincidencias y dos discordancias. V2 rechazó las once de V1 (cinco CALIDAD_RESISTENCIA_INSUFICIENTE, cinco CALIDAD_SOPORTE_INSUFICIENTE, una RECUPERACION_ESTRUCTURAL_DEBIL). V4 rechazó las seis de V3 por ESTRUCTURA_INTERNA_NO_RECUPERADA. No sumar variantes superpuestas como operaciones independientes. Una segunda sesión presente en el ZIP no fue analizada ni incorporada: procedencia/partición sin confirmar.
 
 Disposición: ninguna variante alcanza 60% en este estudio ni el mínimo de evidencia para promoción. No ajustar geometría retrospectivamente para alcanzar un objetivo; explorar hipótesis de familias diferentes mediante partición de desarrollo explícita y congelar antes de evaluación independiente. Estos resultados son comparaciones de cotizaciones observadas, no resultados de órdenes, pagos, ejecución o certificación de frescura. No autoriza operaciones ni aprendizaje. No se modificaron vetos SUCIO/CAOTICO, código de producción ni reglas de selección.
+
+
+## Anexo — CHOCH, EMA, ruptura/retest y continuación (desarrollo)
+
+Misma captura consumida, manifiesto SHA256 arriba. Comparador reproducible `comparar_familias_intravela_desarrollo.py` (commit `7e89d46`). Reutiliza detectores congelados sin cambiar umbrales: 24 barras para BASE/retest/continuación, 181 para BASE/CHOCH/EMA (ventana del comparador histórico). Se ejecutó con segmentos originales, hash verificado y contexto causal exacto; la cobertura de 24 barras y todos los conteos de BASE coinciden con el replay íntegro anterior. Sin abrir la segunda captura. Los precios son referencias observadas, no resultados del bróker.
+
+| Contexto | Detector | Oportunidades | Candidatos | Coincidencias | Discordancias | Planos | No verificados | % binario |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 24 | BASE | 1046 | 17 | 8 | 8 | 1 | 0 | 50.00 |
+| 24 | RUPTURA_RETEST | 1046 | 4 | 3 | 1 | 0 | 0 | 75.00 |
+| 24 | CONTINUACION_TENDENCIA | 1046 | 0 | 0 | 0 | 0 | 0 | N/A |
+| 181 | BASE | 232 | 2 | 1 | 1 | 0 | 0 | 50.00 |
+| 181 | CHOCH_BASE | 232 | 36 | 12 | 23 | 1 | 0 | 34.29 |
+| 181 | CHOCH_ESTRUCTURAL_V1 | 232 | 5 | 0 | 5 | 0 | 0 | 0.00 |
+| 181 | EMA_BASE | 232 | 59 | 33 | 26 | 0 | 0 | 55.93 |
+| 181 | EMA_ESTRUCTURAL_V1 | 232 | 1 | 0 | 1 | 0 | 0 | 0.00 |
+| 181 | EMA_ESTRUCTURAL_V2 | 232 | 1 | 0 | 1 | 0 | 0 | 0.00 |
+
+Los cuatro presupuestos (0/5/20/100 ms) tienen conteos idénticos. Contexto 181: 225 idénticos a recepción, 7 incompletos, 232 idénticos a normalización; 58 por EURUSD, GBPUSD, USDINR y USDJPY, ninguno por AUDUSD debido a continuidad requerida. Regímenes 134 RANGO, 95 MIXTO, 3 TENDENCIA_ALCISTA. V1 y V2 de EMA coincidieron en la misma única secuencia 180451 (put, discordancia). En EMA BASE, call 14/23 y put 19/36 son desgloses descriptivos posteriores, no reglas de selección. No seleccionar activos, direcciones o invertir CHOCH a partir de estos resultados.
+
+RUPTURA_RETEST 4/1046 (0.38% cobertura); EMA_BASE 59/232 (25.43% cobertura). Retest supera 60% descriptivo con solo 4 resultados, EMA BASE no alcanza 60%; ninguno cumple tamaño/días o protocolo de evaluación independiente. No promoción, no autorización de PRACTICE operativo ni aprendizaje. Mantener mercados SUCIO/CAOTICO bloqueados. Próxima investigación: contraste prospectivo de las hipótesis en una partición de desarrollo explícita, sin optimizar retrospectivamente sobre esta captura.
