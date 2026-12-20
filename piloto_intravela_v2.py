@@ -97,6 +97,7 @@ def run(iq,root,seconds,*,initial_balance=None,compression_level=None,disk_budge
         report["balance_final_error"]=balance_error
         report["initial_balance_source"]="connection_bootstrap" if initial_balance is not None else "fresh_query"
         report["queue"]={k:result[k] for k in ("accepted","ignored","written","highwater")}
+        report["queue"]["large_catalog_ignored"]=result.get("large_catalog_ignored",0)
         report["timing"]=result.get("timing",{})
         report["activity"]=result.get("activity",{})
         atomic_json(report_path,report)

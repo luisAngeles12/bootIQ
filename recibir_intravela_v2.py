@@ -1,5 +1,6 @@
 """Development-only capture pipeline. No orders, no automatic reconnect."""
 import time
+import json
 from queue import Queue, Full, Empty
 from threading import Thread, Lock, Event
 from esquema_intravela_v2 import normalize
@@ -12,6 +13,26 @@ from recursos_disco_intravela_v2 import DiskBudget,DiskLimit,MIB,GIB
 
 # Research-only conservative scheduling guard, not a network latency metric.
 MAX_CAPTURE_PAUSE_NS=5_000_000_000
+# Keep the original market-frame limit. Only a single larger catalog frame
+# may be in flight, and only an explicitly recognized catalog is ignored.
+MAX_MARKET_FRAME_UNITS=1024*1024
+MAX_CATALOG_FRAME_UNITS=16*1024*1024
+CATALOG_CHANNELS=frozenset(("initialization-data","api_option_init_all_result"))
+
+def _unique_object(pairs):
+    obj={}
+    for key,value in pairs:
+        if key in obj:
+            raise ValueError("DUPLICATE_JSON_KEY")
+        obj[key]=value
+    return obj
+
+def _is_large_catalog(raw):
+    message=json.loads(raw,object_pairs_hook=_unique_object)
+    return (isinstance(message,dict)
+            and isinstance(message.get("name"),str)
+            and message["name"] in CATALOG_CHANNELS
+            and isinstance(message.get("msg"),dict))
 
 class CaptureContinuity:
     def __init__(self):
@@ -35,6 +56,9 @@ class Receiver:
         self.stop=Event()
         self.failed=Event()
         self.reason=None
+        self.failure_frame=None
+        self.large_frame_pending=False
+        self.large_catalog_ignored=0
         self.sequence=0
         self.accepted=0
         self.ignored=0
@@ -44,11 +68,15 @@ class Receiver:
         self.thread=Thread(target=self._consume,daemon=True)
         self.thread.start()
 
-    def fail(self,reason):
+    def _fail_locked(self,reason,frame=None):
+        if self.reason is None:
+            self.reason=reason
+            self.failure_frame=frame
+        self.failed.set()
+
+    def fail(self,reason,frame=None):
         with self.lock:
-            if self.reason is None:
-                self.reason=reason
-            self.failed.set()
+            self._fail_locked(reason,frame)
 
     def offer(self,raw):
         # Only enqueue immutable payloads. No disk IO in callback.
@@ -56,17 +84,26 @@ class Receiver:
             if self.stop.is_set() or self.failed.is_set():
                 return
             self.sequence+=1
-            if not isinstance(raw,(str,bytes)) or len(raw)>1024*1024:
-                self.reason="INVALID_OR_OVERSIZE_FRAME"
-                self.failed.set()
+            if not isinstance(raw,(str,bytes)):
+                self._fail_locked("INVALID_FRAME_TYPE",{"type":type(raw).__name__})
+                return
+            length=len(raw)
+            frame={"type":type(raw).__name__,"length_units":length}
+            large=length>MAX_MARKET_FRAME_UNITS
+            if length>MAX_CATALOG_FRAME_UNITS:
+                self._fail_locked("OVERSIZE_FRAME_LIMIT",frame)
+                return
+            if large and self.large_frame_pending:
+                self._fail_locked("OVERSIZE_FRAME_BACKLOG",frame)
                 return
             item=(raw,time.time_ns(),time.monotonic_ns(),self.sequence,time.perf_counter_ns())
             try:
                 self.queue.put_nowait(item)
             except Full:
-                self.reason="QUEUE_FULL"
-                self.failed.set()
+                self._fail_locked("QUEUE_FULL",frame)
                 return
+            if large:
+                self.large_frame_pending=True
             self.accepted+=1
             self.highwater=max(self.highwater,self.queue.qsize())
 
@@ -80,6 +117,23 @@ class Receiver:
                 begin=time.perf_counter_ns()
                 dequeued=time.monotonic_ns()
                 self.timing.observe("queue_wait",mono,dequeued,seq)
+                if len(raw)>MAX_MARKET_FRAME_UNITS:
+                    frame={"type":type(raw).__name__,"length_units":len(raw)}
+                    try:
+                        is_catalog=_is_large_catalog(raw)
+                    except (ValueError,TypeError,RecursionError):
+                        self.fail("OVERSIZE_FRAME_MALFORMED",frame)
+                        return
+                    if not is_catalog:
+                        self.fail("OVERSIZE_FRAME_NOT_CATALOG",frame)
+                        return
+                    # No catalog payload is saved. Accounting remains exact.
+                    self.timing.observe("normalize",begin,time.perf_counter_ns(),seq)
+                    with self.lock:
+                        self.ignored+=1
+                        self.large_catalog_ignored+=1
+                        self.large_frame_pending=False
+                    continue
                 row=normalize(raw,ids=self.ids,receive_ns=recv,monotonic_ns=mono,
                               session=self.writer.session,sequence=seq)
                 normalized_perf=time.perf_counter_ns()
@@ -113,7 +167,8 @@ class Receiver:
         self.timing.observe("writer_finish",begin,time.perf_counter_ns())
         return dict(manifest=manifest,reason=self.reason,accepted=self.accepted,
                     ignored=self.ignored,written=self.written,highwater=self.highwater,
-                    timing=self.timing.report(),
+                    timing=self.timing.report(),large_catalog_ignored=self.large_catalog_ignored,
+                    failure_frame=self.failure_frame,
                     authorizes_trades=False,authorizes_learning=False)
 
 def validate_duration(seconds, *, extended=False, deep_context=False, compression_level=None, disk_budget=None):
@@ -183,7 +238,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
         for asset in ACTIVOS:
             check()
             if receiver.failed.is_set():
-                raise RuntimeError("CAPTURE_FAILED")
+                raise RuntimeError("CAPTURE_FAILED:"+str(receiver.reason))
             for size in iq.size:
                 api.real_time_candles_maxdict_table[asset][size]=2
             api.subscribe_all_size(codes[asset])
@@ -202,7 +257,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
             check()
             receiver.timing.observe("session_check",begin,time.perf_counter_ns())
             if receiver.failed.is_set():
-                raise RuntimeError("CAPTURE_FAILED")
+                raise RuntimeError("CAPTURE_FAILED:"+str(receiver.reason))
             if deep_context and now>=next_progress:
                 elapsed=int(now-started)
                 print(f"CAPTURE_PROGRESS elapsed={elapsed}s total={seconds}s "

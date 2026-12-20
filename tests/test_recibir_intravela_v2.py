@@ -8,7 +8,7 @@ from collections import defaultdict
 from unittest.mock import patch
 
 from almacenar_intravela_v2 import SegmentWriter, verify
-from recibir_intravela_v2 import Receiver, capture, ACTIVOS, CaptureContinuity, validate_duration
+from recibir_intravela_v2 import Receiver, capture, ACTIVOS, CaptureContinuity, validate_duration, MAX_MARKET_FRAME_UNITS, MAX_CATALOG_FRAME_UNITS
 from recursos_disco_intravela_v2 import DiskBudget,MIB,GIB
 
 T=1796800000000000000
@@ -84,7 +84,77 @@ class Tests(unittest.TestCase):
         r=self.receiver()
         r.offer("x"*(1024*1024+1))
         report=r.finish(complete=True)
-        self.assertEqual(report["reason"],"INVALID_OR_OVERSIZE_FRAME")
+        self.assertEqual(report["reason"],"OVERSIZE_FRAME_MALFORMED")
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+        self.assertEqual(report["failure_frame"]["length_units"],MAX_MARKET_FRAME_UNITS+1)
+
+    def test_large_catalog_ignored_market_kept(self):
+        for name in ("initialization-data","api_option_init_all_result"):
+            with self.subTest(name=name):
+                w=SegmentWriter(self.root,name)
+                r=Receiver(w,{})
+                raw=json.dumps({"name":name,"msg":{"catalog":"x"*MAX_MARKET_FRAME_UNITS}})
+                with patch("recibir_intravela_v2.time.time_ns",return_value=T):
+                    r.offer(raw)
+                    r.offer(RAW)
+                report=r.finish(complete=True)
+                self.assertEqual((report["accepted"],report["ignored"],report["written"]),(2,1,1))
+                self.assertEqual(report["large_catalog_ignored"],1)
+                self.assertEqual(verify(w.path)["records"],1)
+                self.assertFalse(r.large_frame_pending)
+
+    def test_large_market_and_unknown_fail_closed(self):
+        for name in ("candles-generated","timeSync","unknown-channel"):
+            with self.subTest(name=name):
+                w=SegmentWriter(self.root,name)
+                r=Receiver(w,{})
+                r.offer(json.dumps({"name":name,"msg":{"data":"x"*MAX_MARKET_FRAME_UNITS}}))
+                report=r.finish(complete=True)
+                self.assertEqual(report["reason"],"OVERSIZE_FRAME_NOT_CATALOG")
+                self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+                self.assertEqual(report["written"],0)
+
+    def test_large_ambiguous_json_rejected(self):
+        r=self.receiver()
+        r.offer('{"name":"initialization-data","name":"candles-generated","msg":{"data":"'
+                +"x"*MAX_MARKET_FRAME_UNITS+'"}}')
+        report=r.finish(complete=True)
+        self.assertEqual(report["reason"],"OVERSIZE_FRAME_MALFORMED")
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+
+    def test_invalid_type_and_hard_limit(self):
+        for session,raw,reason in (
+                ("type",None,"INVALID_FRAME_TYPE"),
+                ("limit",b"x"*(MAX_CATALOG_FRAME_UNITS+1),"OVERSIZE_FRAME_LIMIT")):
+            r=Receiver(SegmentWriter(self.root,session),{})
+            r.offer(raw)
+            report=r.finish(complete=True)
+            self.assertEqual(report["reason"],reason)
+            self.assertEqual(report["accepted"],0)
+            self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
+
+    def test_only_one_large_frame_pending(self):
+        r=self.receiver()
+        entered=Event()
+        release=Event()
+        raw=json.dumps({"name":"initialization-data","msg":{"data":"x"*MAX_MARKET_FRAME_UNITS}})
+        def wait_catalog(_):
+            entered.set()
+            self.assertTrue(release.wait(5))
+            return True
+        try:
+            with patch("recibir_intravela_v2._is_large_catalog",side_effect=wait_catalog):
+                r.offer(raw)
+                self.assertTrue(entered.wait(5))
+                r.offer(raw)
+                release.set()
+                report=r.finish(complete=True)
+        finally:
+            release.set()
+        self.assertEqual(report["reason"],"OVERSIZE_FRAME_BACKLOG")
+        self.assertEqual(report["accepted"],1)
+        self.assertEqual(report["ignored"],1)
+        self.assertEqual(report["manifest"]["capture_state"],"INCOMPLETE")
 
     def test_empty_capture(self):
         r=self.receiver()
@@ -126,6 +196,24 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(received),5)
         self.assertEqual(r["written"],5)
         self.assertEqual(cancelled,list(iq.get_all_ACTIVES_OPCODE().values()))
+        self.assertEqual(verify(self.root/"s")["records"],5)
+
+    def test_capture_late_large_catalog_before_market(self):
+        iq,ws,received=self.fake()
+        original_subscribe=iq.api.subscribe_all_size
+        large=json.dumps({"name":"initialization-data","msg":{"catalog":"x"*MAX_MARKET_FRAME_UNITS}})
+        first=[True]
+        def subscribe(code):
+            if first[0]:
+                first[0]=False
+                ws.on_message(ws,large)
+            original_subscribe(code)
+        iq.api.subscribe_all_size=subscribe
+        with patch("recibir_intravela_v2.time.time_ns",return_value=T), patch("recibir_intravela_v2.time.monotonic",side_effect=[0,11]):
+            r=capture(iq,self.root,"s",10)
+        self.assertEqual(received[0],large)
+        self.assertEqual(r["large_catalog_ignored"],1)
+        self.assertEqual(r["written"],5)
         self.assertEqual(verify(self.root/"s")["records"],5)
 
     def test_deep_context_duration_and_disk_guards(self):
