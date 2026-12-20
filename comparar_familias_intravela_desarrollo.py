@@ -85,7 +85,7 @@ def startup_receipt_states(rows, sequences):
         raise ValueError("STARTUP_ENTRY_SEQUENCE_MISSING")
     return result
 
-def compare(path, expected_sha):
+def compare(path, expected_sha, *, geometria_contextual=False):
     manifest_path = path / "manifest.json"
     m = checked_manifest(path, expected_sha)
     if verify(path) != m:
@@ -117,8 +117,13 @@ def compare(path, expected_sha):
     entries = {b["entry_observation"]["sequence"] for bars in bars_by_asset.values()
                for b in bars if b.get("entry_observation")}
     startup_states = startup_receipt_states(rows, entries)
+    families=FAMILIES
+    if geometria_contextual:
+        from estrategia_geometria_contextual_v1 import NAMES, candidates
+        families=dict(FAMILIES)
+        families[24]=(*FAMILIES[24],*NAMES)
     output = {}
-    for size, names in FAMILIES.items():
+    for size, names in families.items():
         coverage = Counter()
         regimes = Counter()
         by_asset = defaultdict(Counter)
@@ -162,7 +167,11 @@ def compare(path, expected_sha):
                 startup_coverage[startup_state]+=1
                 by_day[day]["evaluated"] += 1
                 by_asset[asset]["evaluated"] += 1
-                for name,direction in detect(causal,regime,size):
+                detections=detect(causal,regime,size)
+                if geometria_contextual and size==24:
+                    from itertools import chain
+                    detections=chain(detections,candidates(causal,regime).items())
+                for name,direction in detections:
                     if direction is None:
                         continue
                     if direction not in ("call","put"):
@@ -277,14 +286,16 @@ if __name__ == "__main__":
     parser.add_argument("session",type=Path,nargs="?")
     parser.add_argument("--development-sha")
     parser.add_argument("--batch-plan",type=Path)
+    parser.add_argument("--geometria-contextual",action="store_true",
+                        help="Explicit fixed development hypotheses on 24 closed bars (single session)")
     args=parser.parse_args()
     if args.batch_plan:
-        if args.session is not None or args.development_sha is not None:
+        if args.session is not None or args.development_sha is not None or args.geometria_contextual:
             parser.error("--batch-plan cannot be combined with a single session")
         result=compare_batch(args.batch_plan)
     else:
         if args.session is None or args.development_sha is None:
             parser.error("session and --development-sha required")
-        result=compare(args.session,args.development_sha)
+        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual)
     print(json.dumps(result,indent=2))
 
