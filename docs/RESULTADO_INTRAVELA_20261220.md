@@ -52,7 +52,7 @@ RUPTURA_RETEST y BASE de contexto 181 alcanzan 66.67% descriptivo con solo 6 y 9
 
 Pruebas focalizadas de cobertura, batch y replay: 40/40 con código original. No se ejecutó la suite íntegra del repositorio.
 
-El estudio de mechas se ejecutó con la variante local de replay acelerado; se conserva el resultado como diagnóstico hasta completar la comparación íntegra con el replay original. El comparador de familias y el batch se ejecutaron con el código versionado sin cambios.
+El estudio de mechas se ejecutó con el replay original y su variante acelerada. La comparación íntegra resulta idéntica byte por byte; SHA256 de ambos JSON: 32308594b99b2aed9be66ba27afc85fda5e4080976925b0cefdf758e0852b7da. Tiempo de ejecución observado: original 536.455 s, acelerado 30.822 s (~17.4x); no garantía de rendimiento en otros equipos. Se comparte el mismo PrefixContext del comparador previo, manteniendo el fallback original. 42/42 pruebas focalizadas aprobadas, incluyendo dos nuevas de paridad y fallback. El comparador de familias y el batch inicial se ejecutaron con el código versionado sin cambios.
 
 ### Descripción del arranque (sin reajuste de etiquetas)
 

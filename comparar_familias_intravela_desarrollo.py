@@ -7,7 +7,6 @@ trend continuation; BASE is repeated on each matched universe.
 import argparse
 import hashlib
 import json
-from bisect import bisect_left
 from collections import Counter, defaultdict
 from pathlib import Path
 from datetime import datetime, timezone
@@ -17,7 +16,7 @@ from auditar_minutos_intravela_v3 import reconstruir
 from auditar_procesamiento_intravela_v2 import summarize
 from contexto_mercado_fresco import diagnosticar_contexto
 from reconciliar_resultados_intravela_v2 import (
-    REPLAY_FIELDS, REPLAY_BUDGETS_MS, replay_context, later_reference,
+    REPLAY_FIELDS, REPLAY_BUDGETS_MS, replay_context, PrefixContext, later_reference,
     development_label,
 )
 from estrategias_contexto_fresco import rechazo_zona, ruptura_retest, continuacion_tendencia
@@ -34,43 +33,6 @@ FAMILIES = {
           "EMA_BASE", "EMA_ESTRUCTURAL_V1", "EMA_ESTRUCTURAL_V2"),
 }
 LABELS = ("DIRECTIONAL_MATCH", "DIRECTIONAL_MISMATCH", "FLAT", "UNVERIFIED")
-
-class PrefixContext:
-    """Exact full-history shortcut if every relevant raw observation is already
-    included in the prefix and the prefix bounds span the history.
-    Otherwise call the original unrestricted causal reconstruction.
-    """
-    def __init__(self, observations):
-        self.rows = observations
-        self.seqs, self.norms, self.low, self.high = [], [], [], []
-        self.last = {}
-        lo = hi = None
-        for row in observations:
-            seq = row["sequence"]
-            norm = row["processing_perf"]["normalized_ns"]
-            self.seqs.append(seq)
-            self.norms.append(norm)
-            ns = row["quality"]["event_ns_candidate"]
-            c = row["payload"].get("candles", {}).get("1")
-            if type(ns) is int and isinstance(c, dict):
-                t = c.get("from")
-                if type(t) is int and c.get("to") == t+1 and t*10**9 <= ns < (t+2)*10**9:
-                    self.last[t//60*60] = (seq, norm)
-                    lo = ns if lo is None else min(lo, ns)
-                    hi = ns if hi is None else max(hi, ns)
-            self.low.append(lo)
-            self.high.append(hi)
-
-    def context(self, history, seq, cutoff):
-        n = min(bisect_left(self.seqs, seq), bisect_left(self.norms, cutoff))
-        if (n and self.low[n-1] is not None
-                and self.low[n-1] <= history[0]["from"]*10**9
-                and self.high[n-1] >= history[-1]["end"]*10**9
-                and all(b["from"] in self.last
-                        and self.last[b["from"]][0] < seq
-                        and self.last[b["from"]][1] < cutoff for b in history)):
-            return "CONTEXT_IDENTICAL", [{k:b[k] for k in REPLAY_FIELDS} for b in history]
-        return replay_context(self.rows, history, seq, cutoff)
 
 def detect(history, regime, size):
     yield "BASE", rechazo_zona(history, regime)["direccion"]
@@ -296,3 +258,4 @@ if __name__ == "__main__":
             parser.error("session and --development-sha required")
         result=compare(args.session,args.development_sha)
     print(json.dumps(result,indent=2))
+

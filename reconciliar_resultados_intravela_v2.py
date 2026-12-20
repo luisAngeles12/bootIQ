@@ -3,7 +3,7 @@
 Development-only. It uses no broker settlement, payout, fill or order result.
 """
 import argparse
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from auditar_procesamiento_intravela_v2 import summarize
 from ventanas_calidad_intravela_v2 import Windows, WINDOWS
 import json
@@ -224,6 +224,43 @@ def replay_context(observations, history, sequence, cutoff):
     return "CONTEXT_IDENTICAL", causal
 
 
+class PrefixContext:
+    """Exact full-history shortcut if every relevant raw observation is already
+    included in the prefix and the prefix bounds span the history.
+    Otherwise call the original unrestricted causal reconstruction.
+    """
+    def __init__(self, observations):
+        self.rows = observations
+        self.seqs, self.norms, self.low, self.high = [], [], [], []
+        self.last = {}
+        lo = hi = None
+        for row in observations:
+            seq = row["sequence"]
+            norm = row["processing_perf"]["normalized_ns"]
+            self.seqs.append(seq)
+            self.norms.append(norm)
+            ns = row["quality"]["event_ns_candidate"]
+            c = row["payload"].get("candles", {}).get("1")
+            if type(ns) is int and isinstance(c, dict):
+                t = c.get("from")
+                if type(t) is int and c.get("to") == t+1 and t*10**9 <= ns < (t+2)*10**9:
+                    self.last[t//60*60] = (seq, norm)
+                    lo = ns if lo is None else min(lo, ns)
+                    hi = ns if hi is None else max(hi, ns)
+            self.low.append(lo)
+            self.high.append(hi)
+
+    def context(self, history, seq, cutoff):
+        n = min(bisect_left(self.seqs, seq), bisect_left(self.norms, cutoff))
+        if (n and self.low[n-1] is not None
+                and self.low[n-1] <= history[0]["from"]*10**9
+                and self.high[n-1] >= history[-1]["end"]*10**9
+                and all(b["from"] in self.last
+                        and self.last[b["from"]][0] < seq
+                        and self.last[b["from"]][1] < cutoff for b in history)):
+            return "CONTEXT_IDENTICAL", [{k:b[k] for k in REPLAY_FIELDS} for b in history]
+        return replay_context(self.rows, history, seq, cutoff)
+
 def later_reference(observations, received, entry_row, minute, deadline):
     # Do not search past an invalid first post-deadline observation.
     idx = bisect_right(received, deadline)
@@ -348,6 +385,7 @@ def replay_diagnostics(rows, *, development_study=False, extended_mecha_family=F
     for asset,bars in sorted(reconstruir(rows, quote_metadata=True).items()):
         observations = groups[asset]
         ticks = [r["processing_perf"]["received_ns"] for r in observations]
+        ctx = PrefixContext(observations)
         for i in range(24,len(bars)):
             history, target = bars[i-24:i], bars[i]
             if any(b["from"]-a["from"] != 60 for a,b in zip(history,history[1:]+[target])):
@@ -360,9 +398,9 @@ def replay_diagnostics(rows, *, development_study=False, extended_mecha_family=F
             seq = entry["sequence"]
             row = by_seq[seq]
             perf = row["processing_perf"]
-            status,_ = replay_context(observations,history,seq,perf["received_ns"])
+            status,_ = ctx.context(history,seq,perf["received_ns"])
             coverage["receipt_"+status] += 1
-            status,causal = replay_context(observations,history,seq,perf["normalized_ns"])
+            status,causal = ctx.context(history,seq,perf["normalized_ns"])
             coverage["normalized_"+status] += 1
             if causal is None:
                 continue
@@ -493,3 +531,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
