@@ -13,6 +13,7 @@ from esquema_intravela_v2 import SIZES
 from bloqueo_intravela_v2 import CaptureLock
 from recursos_disco_intravela_v2 import DiskBudget,MIB,GIB
 from energia_intravela_v2 import prevent_idle_sleep
+from diagnosticar_arranque_intravela_v2 import StartupDiagnostic
 
 def audit(path,initial,final):
     path=Path(path)
@@ -20,10 +21,12 @@ def audit(path,initial,final):
     assets={a:Counter() for a in ACTIVOS}
     units=Counter()
     clocks=0
+    startup=StartupDiagnostic((*ACTIVOS,"timeSync"))
     for s in m["segments"]:
         with open_segment(path/s["file"],"rt") as f:
             for line in f:
                 r=json.loads(line)
+                startup.add(r)
                 units[str(r["quality"]["timestamp_unit_candidate"])]+=1
                 if r["channel"]=="timeSync":
                     clocks+=1
@@ -48,6 +51,7 @@ def audit(path,initial,final):
                 bytes=sum(s["bytes"] for s in m["segments"]),segments=len(m["segments"]),
                 stored_bytes=sum(s.get("stored_bytes",s["bytes"]) for s in m["segments"]),
                 compression=m.get("compression"),
+                startup_diagnostic=startup.report(include_blocks=False),
                 evaluation_sealed=True,authorizes_trades=False,authorizes_learning=False,
                 limitations=["Availability pilot only; not evidence of continuous ticks, synchronization or predictive edge"])
 
@@ -166,3 +170,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

@@ -45,6 +45,12 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["units"],{"ns":5,"ms":1})
         self.assertFalse(r["authorizes_trades"])
         self.assertFalse(r["authorizes_learning"])
+        startup=r["startup_diagnostic"]
+        self.assertEqual(startup["records"],6)
+        self.assertIsNone(startup["first_stability_observation"])
+        self.assertNotIn("blocks",startup)
+        self.assertFalse(startup["authorizes_trades"])
+        self.assertTrue(startup["evaluation_sealed"])
 
     def test_balance_mismatch(self):
         dataset(self.root)
@@ -173,3 +179,4 @@ class Tests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
