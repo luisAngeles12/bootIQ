@@ -85,7 +85,7 @@ def startup_receipt_states(rows, sequences):
         raise ValueError("STARTUP_ENTRY_SEQUENCE_MISSING")
     return result
 
-def compare(path, expected_sha, *, geometria_contextual=False):
+def compare(path, expected_sha, *, geometria_contextual=False, geometria_contextual_v2=False):
     manifest_path = path / "manifest.json"
     m = checked_manifest(path, expected_sha)
     if verify(path) != m:
@@ -118,10 +118,15 @@ def compare(path, expected_sha, *, geometria_contextual=False):
                for b in bars if b.get("entry_observation")}
     startup_states = startup_receipt_states(rows, entries)
     families=FAMILIES
+    if geometria_contextual_v2:
+        geometria_contextual=True
     if geometria_contextual:
         from estrategia_geometria_contextual_v1 import NAMES, candidates
         families=dict(FAMILIES)
         families[24]=(*FAMILIES[24],*NAMES)
+        if geometria_contextual_v2:
+            from estrategia_geometria_contextual_v2 import NAMES as V2_NAMES, refinements
+            families[24]=(*families[24],*V2_NAMES)
     output = {}
     for size, names in families.items():
         coverage = Counter()
@@ -171,6 +176,8 @@ def compare(path, expected_sha, *, geometria_contextual=False):
                 if geometria_contextual and size==24:
                     from itertools import chain
                     detections=chain(detections,candidates(causal,regime).items())
+                    if geometria_contextual_v2:
+                        detections=chain(detections,refinements(causal,regime).items())
                 for name,direction in detections:
                     if direction is None:
                         continue
@@ -288,14 +295,16 @@ if __name__ == "__main__":
     parser.add_argument("--batch-plan",type=Path)
     parser.add_argument("--geometria-contextual",action="store_true",
                         help="Explicit fixed development hypotheses on 24 closed bars (single session)")
+    parser.add_argument("--geometria-contextual-v2",action="store_true",
+                        help="Explicit fixed V1 and V2 structural hypotheses (single session)")
     args=parser.parse_args()
     if args.batch_plan:
-        if args.session is not None or args.development_sha is not None or args.geometria_contextual:
+        if args.session is not None or args.development_sha is not None or args.geometria_contextual or args.geometria_contextual_v2:
             parser.error("--batch-plan cannot be combined with a single session")
         result=compare_batch(args.batch_plan)
     else:
         if args.session is None or args.development_sha is None:
             parser.error("session and --development-sha required")
-        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual)
+        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual,geometria_contextual_v2=args.geometria_contextual_v2)
     print(json.dumps(result,indent=2))
 
