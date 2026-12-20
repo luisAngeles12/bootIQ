@@ -12,6 +12,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 from almacenar_intravela_v2 import verify, open_segment
+from diagnosticar_arranque_intravela_v2 import StartupDiagnostic
 from auditar_minutos_intravela_v3 import reconstruir
 from auditar_procesamiento_intravela_v2 import summarize
 from contexto_mercado_fresco import diagnosticar_contexto
@@ -71,6 +72,19 @@ def checked_manifest(path, expected_sha):
 def utc_day(minute):
     return datetime.fromtimestamp(minute, timezone.utc).date().isoformat()
 
+def startup_receipt_states(rows, sequences):
+    """Snapshot only requested entries, using exactly their receipt prefix."""
+    engine=StartupDiagnostic()
+    wanted=set(sequences)
+    result={}
+    for row in rows:
+        engine.add(row)
+        if row["sequence"] in wanted:
+            result[row["sequence"]]=engine.receipt_status()
+    if set(result)!=wanted:
+        raise ValueError("STARTUP_ENTRY_SEQUENCE_MISSING")
+    return result
+
 def compare(path, expected_sha):
     manifest_path = path / "manifest.json"
     m = checked_manifest(path, expected_sha)
@@ -100,6 +114,9 @@ def compare(path, expected_sha):
     market_event_span_ns = [min(events), max(events)]
     del events
     bars_by_asset = reconstruir(rows, quote_metadata=True)
+    entries = {b["entry_observation"]["sequence"] for bars in bars_by_asset.values()
+               for b in bars if b.get("entry_observation")}
+    startup_states = startup_receipt_states(rows, entries)
     output = {}
     for size, names in FAMILIES.items():
         coverage = Counter()
@@ -108,6 +125,9 @@ def compare(path, expected_sha):
         by_day = defaultdict(Counter)
         counts = {name:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for name in names}
         signals = []
+        startup_coverage=Counter()
+        startup_counts={state:{n:{str(b):Counter() for b in REPLAY_BUDGETS_MS} for n in names}
+                        for state in ("STABILITY_OBSERVED","NOT_CONFIRMED")}
         for asset,bars in sorted(bars_by_asset.items()):
             obs = groups[asset]
             ctx = PrefixContext(obs)
@@ -138,6 +158,8 @@ def compare(path, expected_sha):
                     coverage["blocked_regime"] += 1
                     continue
                 coverage["evaluated"] += 1
+                startup_state=startup_states[seq]
+                startup_coverage[startup_state]+=1
                 by_day[day]["evaluated"] += 1
                 by_asset[asset]["evaluated"] += 1
                 for name,direction in detect(causal,regime,size):
@@ -151,14 +173,21 @@ def compare(path, expected_sha):
                         label=development_label(ref,target,by_seq,asset,direction)
                         labels[str(budget)]=label
                         counts[name][str(budget)][label]+=1
+                        startup_counts[startup_state][name][str(budget)][label]+=1
                     signals.append(dict(detector=name,asset=asset,entry_sequence=seq,minute=target["from"],
-                                        direction=direction,regime=regime,labels=labels))
+                                        direction=direction,regime=regime,labels=labels,startup_at_receipt=startup_state))
                     by_asset[asset][name]+=1
         output[str(size)] = dict(coverage=dict(coverage),regimes=dict(regimes),
             by_asset={a:dict(c) for a,c in by_asset.items()},
             by_utc_day={d:dict(c) for d,c in sorted(by_day.items())},
             detectors={n:{b:dict(candidates=sum(c.values()),**{k:c[k] for k in LABELS})
                           for b,c in budgets.items()} for n,budgets in counts.items()},
+            startup_diagnostic=dict(policy="RECEIPT_PREFIX_DESCRIPTIVE_ONLY",
+                evaluated_by_state=dict(startup_coverage),
+                detectors={state:{n:{b:dict(candidates=sum(c.values()),**{k:c[k] for k in LABELS})
+                     for b,c in budgets.items()} for n,budgets in detector_counts.items()}
+                     for state,detector_counts in startup_counts.items()},
+                authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True),
             signals=signals,unique_entry_sequences=len({s["entry_sequence"] for s in signals}))
     if hashlib.sha256(manifest_path.read_bytes()).hexdigest() != expected_sha:
         raise ValueError("DEVELOPMENT_MANIFEST_CHANGED")
