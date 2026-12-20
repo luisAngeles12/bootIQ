@@ -53,3 +53,7 @@ RUPTURA_RETEST y BASE de contexto 181 alcanzan 66.67% descriptivo con solo 6 y 9
 Pruebas focalizadas de cobertura, batch y replay: 40/40 con código original. No se ejecutó la suite íntegra del repositorio.
 
 El estudio de mechas se ejecutó con la variante local de replay acelerado; se conserva el resultado como diagnóstico hasta completar la comparación íntegra con el replay original. El comparador de familias y el batch se ejecutaron con el código versionado sin cambios.
+
+### Descripción del arranque (sin reajuste de etiquetas)
+
+Medianas de la diferencia reloj local menos evento, agrupadas por minuto transcurrido: minuto 1, alrededor de 126–127 s en los activos; minuto 3, 71–72 s; minuto 5, 28.7–29.3 s; minuto 7, 0.45–0.50 s; minuto 29, 0.36–0.39 s; minuto 59, 0.02–0.034 s; minuto 239, alrededor de -0.12 s. Es una diferencia de relojes/observaciones, no una medición de latencia de red. El diagnóstico actual ancla al primer registro y conserva sus alertas. No se usó esta descripción para filtrar candidatos ni para autorizar una nueva sesión.
