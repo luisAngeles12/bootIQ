@@ -85,7 +85,7 @@ def startup_receipt_states(rows, sequences):
         raise ValueError("STARTUP_ENTRY_SEQUENCE_MISSING")
     return result
 
-def compare(path, expected_sha, *, geometria_contextual=False, geometria_contextual_v2=False):
+def compare(path, expected_sha, *, geometria_contextual=False, geometria_contextual_v2=False, movimiento_contextual=False):
     manifest_path = path / "manifest.json"
     m = checked_manifest(path, expected_sha)
     if verify(path) != m:
@@ -127,6 +127,10 @@ def compare(path, expected_sha, *, geometria_contextual=False, geometria_context
         if geometria_contextual_v2:
             from estrategia_geometria_contextual_v2 import NAMES as V2_NAMES, refinements
             families[24]=(*families[24],*V2_NAMES)
+    if movimiento_contextual:
+        from estrategia_movimiento_contextual_v1 import NAMES as MOV_NAMES, candidates as mov_candidates
+        families=dict(families)
+        families[24]=(*families[24],*MOV_NAMES)
     output = {}
     for size, names in families.items():
         coverage = Counter()
@@ -178,6 +182,9 @@ def compare(path, expected_sha, *, geometria_contextual=False, geometria_context
                     detections=chain(detections,candidates(causal,regime).items())
                     if geometria_contextual_v2:
                         detections=chain(detections,refinements(causal,regime).items())
+                if movimiento_contextual and size==24:
+                    from itertools import chain
+                    detections=chain(detections,mov_candidates(causal,regime).items())
                 for name,direction in detections:
                     if direction is None:
                         continue
@@ -297,14 +304,16 @@ if __name__ == "__main__":
                         help="Explicit fixed development hypotheses on 24 closed bars (single session)")
     parser.add_argument("--geometria-contextual-v2",action="store_true",
                         help="Explicit fixed V1 and V2 structural hypotheses (single session)")
+    parser.add_argument("--movimiento-contextual",action="store_true",
+                        help="Explicit fixed compression/exhaustion development hypotheses (single session)")
     args=parser.parse_args()
     if args.batch_plan:
-        if args.session is not None or args.development_sha is not None or args.geometria_contextual or args.geometria_contextual_v2:
+        if args.session is not None or args.development_sha is not None or args.geometria_contextual or args.geometria_contextual_v2 or args.movimiento_contextual:
             parser.error("--batch-plan cannot be combined with a single session")
         result=compare_batch(args.batch_plan)
     else:
         if args.session is None or args.development_sha is None:
             parser.error("session and --development-sha required")
-        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual,geometria_contextual_v2=args.geometria_contextual_v2)
+        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual,geometria_contextual_v2=args.geometria_contextual_v2,movimiento_contextual=args.movimiento_contextual)
     print(json.dumps(result,indent=2))
 
