@@ -85,7 +85,7 @@ def startup_receipt_states(rows, sequences):
         raise ValueError("STARTUP_ENTRY_SEQUENCE_MISSING")
     return result
 
-def compare(path, expected_sha, *, geometria_contextual=False, geometria_contextual_v2=False, movimiento_contextual=False):
+def compare(path, expected_sha, *, geometria_contextual=False, geometria_contextual_v2=False, movimiento_contextual=False, volatilidad_contextual=False):
     manifest_path = path / "manifest.json"
     m = checked_manifest(path, expected_sha)
     if verify(path) != m:
@@ -118,6 +118,8 @@ def compare(path, expected_sha, *, geometria_contextual=False, geometria_context
                for b in bars if b.get("entry_observation")}
     startup_states = startup_receipt_states(rows, entries)
     families=FAMILIES
+    if volatilidad_contextual:
+        geometria_contextual_v2=movimiento_contextual=True
     if geometria_contextual_v2:
         geometria_contextual=True
     if geometria_contextual:
@@ -131,6 +133,9 @@ def compare(path, expected_sha, *, geometria_contextual=False, geometria_context
         from estrategia_movimiento_contextual_v1 import NAMES as MOV_NAMES, candidates as mov_candidates
         families=dict(families)
         families[24]=(*families[24],*MOV_NAMES)
+    if volatilidad_contextual:
+        from estrategia_volatilidad_contextual_v1 import NAMES as VOL_NAMES, contrasts
+        families[24]=(*families[24],*VOL_NAMES)
     output = {}
     for size, names in families.items():
         coverage = Counter()
@@ -185,6 +190,9 @@ def compare(path, expected_sha, *, geometria_contextual=False, geometria_context
                 if movimiento_contextual and size==24:
                     from itertools import chain
                     detections=chain(detections,mov_candidates(causal,regime).items())
+                if volatilidad_contextual and size==24:
+                    from itertools import chain
+                    detections=chain(detections,contrasts(causal,regime)[0].items())
                 for name,direction in detections:
                     if direction is None:
                         continue
@@ -306,14 +314,15 @@ if __name__ == "__main__":
                         help="Explicit fixed V1 and V2 structural hypotheses (single session)")
     parser.add_argument("--movimiento-contextual",action="store_true",
                         help="Explicit fixed compression/exhaustion development hypotheses (single session)")
+    parser.add_argument("--volatilidad-contextual",action="store_true",help="Fixed space and volatility contrasts, single session")
     args=parser.parse_args()
     if args.batch_plan:
-        if args.session is not None or args.development_sha is not None or args.geometria_contextual or args.geometria_contextual_v2 or args.movimiento_contextual:
+        if args.session is not None or args.development_sha is not None or args.geometria_contextual or args.geometria_contextual_v2 or args.movimiento_contextual or args.volatilidad_contextual:
             parser.error("--batch-plan cannot be combined with a single session")
         result=compare_batch(args.batch_plan)
     else:
         if args.session is None or args.development_sha is None:
             parser.error("session and --development-sha required")
-        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual,geometria_contextual_v2=args.geometria_contextual_v2,movimiento_contextual=args.movimiento_contextual)
+        result=compare(args.session,args.development_sha,geometria_contextual=args.geometria_contextual,geometria_contextual_v2=args.geometria_contextual_v2,movimiento_contextual=args.movimiento_contextual,volatilidad_contextual=args.volatilidad_contextual)
     print(json.dumps(result,indent=2))
 

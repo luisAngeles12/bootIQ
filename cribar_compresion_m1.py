@@ -33,7 +33,8 @@ def proxy_label(target,direction):
     if target["close"]==target["open"]: return "FLAT"
     return "DIRECTIONAL_MATCH" if (target["close"]>target["open"])==(direction=="call") else "DIRECTIONAL_MISMATCH"
 
-def screen(bars,asset,*,families=False):
+def screen(bars,asset,*,families=False,volatility=False):
+    families = families or volatility
     if asset not in ASSETS: raise ValueError("INVALID_ASSET")
     for b in bars: validate_bar(b)
     if any(a["from"]>=b["from"] for a,b in zip(bars,bars[1:])):
@@ -46,6 +47,10 @@ def screen(bars,asset,*,families=False):
         from estrategia_geometria_contextual_v2 import NAMES as GEO2_NAMES,refinements as geo2
         from estrategia_movimiento_contextual_v1 import NAMES as MOV_NAMES
         by_detector={n:[] for n in ("BASE",*GEO1_NAMES,*GEO2_NAMES,*MOV_NAMES)}
+    if volatility:
+        from estrategia_volatilidad_contextual_v1 import NAMES as VOL_NAMES, contrasts
+        by_detector.update({n:[] for n in VOL_NAMES})
+        feature_rows=[]
     for i in range(24,len(bars)):
         history,target=bars[i-24:i],bars[i]
         if any(a["from"]+60!=b["from"] for a,b in zip(history,history[1:]+[target])):
@@ -62,6 +67,12 @@ def screen(bars,asset,*,families=False):
         if families:
             directions={"BASE":rechazo_zona(history,regime)["direccion"],
                         **geo1(history,regime),**geo2(history,regime),**movement}
+            if volatility:
+                extra,features=contrasts(history,regime)
+                directions.update(extra)
+                for parent,f in features.items():
+                    feature_rows.append(dict(detector=parent,asset=asset,minute=target["from"],
+                                             label=proxy_label(target,directions[parent]),**f))
             for name,d in directions.items():
                 if d:
                     by_detector[name].append(dict(asset=asset,minute=target["from"],direction=d,
@@ -74,6 +85,8 @@ def screen(bars,asset,*,families=False):
     if families:
         result["families"]={n:dict(counts=dict(Counter(s["label"] for s in rows)),signals=rows)
                             for n,rows in by_detector.items()}
+    if volatility:
+        result["context_features"]=feature_rows
     return result
 
 def match_proxy(proxy,replay):
@@ -130,7 +143,7 @@ def seals():
                              "Reconstructed M1 and broker historical M1 are distinct sources",
                              "Development only; no independent validation"])
 
-def csv_study(path,sha,asset,*,families=False):
+def csv_study(path,sha,asset,*,families=False,volatility=False):
     raw=Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=sha:raise ValueError("CSV_HASH_MISMATCH")
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
@@ -145,7 +158,7 @@ def csv_study(path,sha,asset,*,families=False):
                          low=float(row["min"]),close=float(row["close"])))
     if not bars:raise ValueError("EMPTY_CSV")
     return dict(asset=asset,csv_sha256=sha,first_minute=bars[0]["from"],
-                last_minute=bars[-1]["from"],**screen(bars,asset,families=families),**seals())
+                last_minute=bars[-1]["from"],**screen(bars,asset,families=families,volatility=volatility),**seals())
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -156,11 +169,12 @@ def main():
     p.add_argument("--replay-report",type=Path)
     p.add_argument("--asset")
     p.add_argument("--familias",action="store_true",help="All 12 frozen exploratory hypotheses and BASE; CSV only")
+    p.add_argument("--volatilidad",action="store_true",help="Fixed volatility contrasts; CSV only")
     a=p.parse_args()
-    if a.capture and a.replay_report and not a.asset and not a.familias:
+    if a.capture and a.replay_report and not a.asset and not a.familias and not a.volatilidad:
         r=capture_study(a.capture,a.sha,a.replay_report)
     elif a.csv and a.asset and not a.replay_report:
-        r=csv_study(a.csv,a.sha,a.asset,families=a.familias)
+        r=csv_study(a.csv,a.sha,a.asset,families=a.familias,volatility=a.volatilidad)
     else:p.error("capture requires replay-report; csv requires asset")
     print(json.dumps(r,indent=2,allow_nan=False))
 
