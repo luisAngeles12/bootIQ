@@ -1,11 +1,13 @@
 """Bounded experimental supervisor. Each attempt is a fresh subprocess and directory."""
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
+from math import isfinite
 from almacenar_intravela_v2 import atomic_json
 from bloqueo_intravela_v2 import CaptureLock,DEFAULT_LOCK
 
@@ -35,10 +37,49 @@ def classify(root,returncode):
         pass
     return "STOP_UNVERIFIED"
 
+def assess_startup_probe(root):
+    """Verify the completed capture independently of the compact pilot summary."""
+    from diagnosticar_arranque_intravela_v2 import audit, BLOCK_NS, NS
+    root=Path(root)
+    if classify(root,0)!="ACCEPTED":
+        return dict(status="STOP_UNVERIFIED")
+    try:
+        p,=root.glob("pilot_*_audit.json")
+        a=json.loads(p.read_text(encoding="utf-8"))
+        session=a["session"]
+        if (not re.fullmatch(r"pilot_[0-9a-f]{32}",session)
+                or a["authorizes_trades"] is not False or a["authorizes_learning"] is not False
+                or a["evaluation_sealed"] is not True or a["reasons"]!=[]
+                or (root/session).is_symlink()
+                or not all(type(x) in (int,float) and isfinite(x) and x>=0
+                           for x in (a["balance_initial"],a["balance_final"]))
+                or a["balance_initial"]!=a["balance_final"]):
+            raise ValueError("UNSAFE_PROBE_AUDIT")
+        observed=audit(root/session,a["manifest_sha256"])
+        observed.pop("blocks")
+        sha=observed.pop("manifest_sha256")
+        if (observed!=a["startup_diagnostic"] or observed["session"]!=session
+                or observed["records"]!=a["records"]):
+            raise ValueError("PROBE_REPORT_MISMATCH")
+        long_enough=observed["receipt_span_ns"]>=900*NS-BLOCK_NS
+        confirmed=(long_enough and observed["first_stability_observation"] is not None
+                   and observed["terminal_status"]=="STABILITY_OBSERVED")
+        return dict(status="STARTUP_PROBE_CONFIRMED" if confirmed else "STARTUP_PROBE_UNCONFIRMED",
+                    session=session,manifest_sha256=sha,coverage_sufficient=long_enough,
+                    diagnostic=observed,authorizes_trades=False,authorizes_learning=False,
+                    evaluation_sealed=True)
+    except (OSError,ValueError,KeyError,TypeError,EOFError,OverflowError):
+        return dict(status="STOP_UNVERIFIED")
+
+
 def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep,
               total_timeout=None,clock=time.monotonic,wall_clock=time.time_ns,
               resume_index=None,resume_sha256=None,extended=False,deep_context=False,
-              min_free_mib=2048,max_session_mib=512):
+              min_free_mib=2048,max_session_mib=512,startup_probe=False):
+    if type(startup_probe) is not bool or (startup_probe and
+            (seconds!=900 or attempts!=1 or total_timeout!=1200 or extended or deep_context
+             or resume_index is not None or resume_sha256 is not None)):
+        raise ValueError("STARTUP_PROBE_REQUIRES_900_SECONDS_SINGLE_ATTEMPT_1200_TIMEOUT")
     if type(deep_context) is not bool or (deep_context and extended is not True):
         raise ValueError("DEEP_CONTEXT_REQUIRES_EXTENDED")
     limit=14400 if deep_context else (3600 if extended else 900)
@@ -120,7 +161,17 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
             record["outcome"]="STOP_TOTAL_TIMEOUT"
             return persist("STOP_TOTAL_TIMEOUT")
         if outcome=="ACCEPTED":
-            return persist("ACCEPTED")
+            if not startup_probe:
+                return persist("ACCEPTED")
+            try:
+                probe=assess_startup_probe(dest)
+            except KeyboardInterrupt:
+                record.update(outcome="STOP_INTERRUPTED",ended_ns=wall_clock())
+                return persist("STOP_INTERRUPTED")
+            record["startup_probe"]=probe
+            record["ended_ns"]=wall_clock()
+            record["outcome"]=probe["status"] if clock()<deadline else "STOP_TOTAL_TIMEOUT"
+            return persist(record["outcome"])
         if outcome!="RETRY_CONNECTION_LOST":
             return persist(outcome)
         if i==attempts:
@@ -138,6 +189,8 @@ def supervise(root,seconds,*,attempts=3,runner=subprocess.run,sleeper=time.sleep
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",default="data_intravela_supervisor_v2")
+    p.add_argument("--startup-probe",action="store_true",
+                   help="15-minute data-only diagnostic; requires --seconds 900 --attempts 1 --total-timeout 1200")
     p.add_argument("--seconds",type=int,default=300)
     p.add_argument("--attempts",type=int,default=3)
     p.add_argument("--total-timeout",type=int,default=None,
@@ -152,10 +205,11 @@ def main():
         raise RuntimeError("PRACTICE_REQUIRED")
     with CaptureLock(DEFAULT_LOCK.with_name(".intravela_v2.supervisor.lock")):
         report=supervise(a.root,a.seconds,attempts=a.attempts,total_timeout=a.total_timeout,extended=a.extended,deep_context=a.deep_context,
-                         min_free_mib=a.min_free_mib,max_session_mib=a.max_session_mib)
+                         min_free_mib=a.min_free_mib,max_session_mib=a.max_session_mib,startup_probe=a.startup_probe)
     print(json.dumps(report,indent=2,allow_nan=False))
-    if report["status"]!="ACCEPTED":
+    if report["status"] not in ("ACCEPTED","STARTUP_PROBE_CONFIRMED"):
         raise SystemExit(1)
 
 if __name__=="__main__":
     main()
+

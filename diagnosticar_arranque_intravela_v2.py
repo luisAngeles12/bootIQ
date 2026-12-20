@@ -130,7 +130,18 @@ class StartupDiagnostic:
         faults=Counter()
         for b in self.blocks:
             faults.update(b["reasons"])
+        stale = [key for key in self.streams
+                 if self.last is None or key not in self.last_stream
+                 or self.last[1]-self.last_stream[key]>GAP_NS]
+        span = self.last[1]-self.origin if self.last is not None else 0
+        last_status = self.blocks[-1]["status"] if self.blocks else None
+        terminal = (last_status=="STABILITY_OBSERVED" and self.streak==REQUIRED_BLOCKS
+                    and not self.faults and not stale)
         result=dict(session=self.session, records=self.records,
+                    receipt_span_ns=span,last_closed_status=last_status,
+                    unfinished_block_faults=dict(self.faults),
+                    streams_stale_at_last_receipt=stale,
+                    terminal_status="STABILITY_OBSERVED" if terminal else "NOT_CONFIRMED",
                     status="DEVELOPMENT_STARTUP_DIAGNOSTIC_ONLY",
                     authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
                     policy=dict(block_ns=BLOCK_NS,min_records_per_stream=MIN_RECORDS,
@@ -145,7 +156,8 @@ class StartupDiagnostic:
                                  "First stable observation does not authorize or reclassify any record",
                                  "Blocks only closed by subsequent observed receipts; final partial block is never promoted",
                                  "Existing Quality flags and evaluation seal remain unchanged",
-                                 "Boundary faults may appear in both adjacent blocks; not unique fault counts"])
+                                 "Boundary faults may appear in both adjacent blocks; not unique fault counts",
+                                 "Terminal status describes the last receipt, not the current connection or future session"])
         if include_blocks:
             result["blocks"]=self.blocks
         return result

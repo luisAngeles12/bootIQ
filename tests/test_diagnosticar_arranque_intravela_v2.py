@@ -40,6 +40,31 @@ class StartupTests(unittest.TestCase):
         self.assertFalse(r["authorizes_learning"])
         self.assertTrue(r["evaluation_sealed"])
 
+    def test_terminal_status_rejects_fault_in_unclosed_block(self):
+        e=self.engine()
+        self.feed(e,0,96)
+        self.assertEqual(e.report()["terminal_status"],"STABILITY_OBSERVED")
+        e.add(row(193,96,offset=3*NS))
+        r=e.report()
+        self.assertEqual(r["last_closed_status"],"STABILITY_OBSERVED")
+        self.assertEqual(r["terminal_status"],"NOT_CONFIRMED")
+        self.assertIn("WALL_EVENT_DISAGREEMENT:A",r["unfinished_block_faults"])
+        self.assertEqual(r["receipt_span_ns"],96*NS)
+
+    def test_terminal_status_rejects_silent_stream(self):
+        e=self.engine()
+        self.feed(e,0,91)
+        self.feed(e,91,97,missing=True)
+        r=e.report()
+        self.assertEqual(r["last_closed_status"],"STABILITY_OBSERVED")
+        self.assertEqual(r["terminal_status"],"NOT_CONFIRMED")
+        self.assertEqual(r["streams_stale_at_last_receipt"],["timeSync"])
+
+    def test_empty_terminal_unconfirmed(self):
+        r=self.engine().report()
+        self.assertEqual(r["terminal_status"],"NOT_CONFIRMED")
+        self.assertEqual(r["receipt_span_ns"],0)
+
     def test_constant_large_offset_is_not_stable(self):
         e=self.engine()
         self.feed(e,0,150,offset=129*NS)
