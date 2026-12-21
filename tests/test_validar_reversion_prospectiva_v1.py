@@ -19,6 +19,7 @@ def fixture(win_count=16,per_day=20,eligible=4000):
 def inventory(certified=True):
     return json.dumps(dict(max_timestamp_ns=MIN_KNOWN_BOUNDARY_NS,global_boundary_certified=certified,
                            authorizes_trades=False,authorizes_learning=False,
+                           status="AUDITED_SOURCE_INVENTORY",review=[],needs_review_count=0,
                            sources=[dict(manifest_sha256=h,max_timestamp_ns=MIN_KNOWN_BOUNDARY_NS) for h in sorted(KNOWN_CONSUMED)])).encode()
 
 class Tests(unittest.TestCase):
@@ -76,4 +77,30 @@ class Tests(unittest.TestCase):
         inv=json.loads(inventory())
         inv["max_timestamp_ns"]-=1
         with self.assertRaisesRegex(ValueError,"INVENTORY_BOUNDARY_MISMATCH"):
+            plan("2027-01-01",14,json.dumps(inv).encode(),now=0)
+
+    def test_certified_boolean_does_not_override_unresolved_review(self):
+        inv=json.loads(inventory())
+        for overrides in (
+            {"review":[{"reason":"INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"}],"needs_review_count":1},
+            {"review":[],"needs_review_count":1},
+            {"review":[{"reason":"UNPARSED_RESEARCH_ARTIFACT"}],"needs_review_count":0},
+            {"needs_review_count":False},
+            {"review":None},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError,"REVIEW_PENDING"):
+                plan("2027-01-01",14,json.dumps(dict(inv,**overrides)).encode(),now=0)
+
+    def test_requires_explicit_audited_status(self):
+        inv=json.loads(inventory())
+        inv["status"]="LOCAL_SOURCE_INVENTORY_REVIEW_REQUIRED"
+        with self.assertRaisesRegex(ValueError,"STATUS_NOT_AUDITED"):
+            plan("2027-01-01",14,json.dumps(inv).encode(),now=0)
+
+    def test_stale_previous_boundary_is_rejected(self):
+        inv=json.loads(inventory())
+        old=1797789060000000000
+        inv["max_timestamp_ns"]=old
+        for source in inv["sources"]:source["max_timestamp_ns"]=old
+        with self.assertRaisesRegex(ValueError,"BOUNDARY_MISMATCH"):
             plan("2027-01-01",14,json.dumps(inv).encode(),now=0)

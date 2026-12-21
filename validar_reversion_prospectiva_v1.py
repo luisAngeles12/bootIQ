@@ -34,7 +34,9 @@ PAYOUTS=(.83,.75)
 BOOTSTRAP_SEED=71321
 BOOTSTRAP_REPS=5000
 Z=1.6448536269514722
-MIN_KNOWN_BOUNDARY_NS=1797789060000000000
+# Conservative floor from the local inventory received 2026-12-21.
+# This does not certify the interrupted capture or the global inventory.
+MIN_KNOWN_BOUNDARY_NS=1797792900000000000
 KNOWN_CONSUMED={
     "f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c",
     "3f737020f763fb95cdb93b5a8bf128450204ab03c9e844353c705ed715fd94a4",
@@ -87,6 +89,11 @@ def plan(start_day,hour,inventory_raw,*,now=None):
     if type(prior) is not int or prior<=0:raise ValueError("INVALID_INVENTORY_BOUNDARY")
     if inventory.get("global_boundary_certified") is not True:
         raise ValueError("PRIOR_INVENTORY_NOT_CERTIFIED")
+    # A hand-edited certification boolean must not hide outstanding review.
+    if inventory.get("review") != [] or type(inventory.get("needs_review_count")) is not int or inventory["needs_review_count"] != 0:
+        raise ValueError("PRIOR_INVENTORY_REVIEW_PENDING")
+    if inventory.get("status") != "AUDITED_SOURCE_INVENTORY":
+        raise ValueError("PRIOR_INVENTORY_STATUS_NOT_AUDITED")
     if inventory.get("authorizes_trades") is not False or inventory.get("authorizes_learning") is not False:
         raise ValueError("UNSAFE_INVENTORY")
     sources=inventory["sources"]
