@@ -25,8 +25,29 @@ ROOT_PREFIXES=("historial","operaciones","trazabilidad","backtest","capture_","p
 REVIEW_SUFFIXES=(".json",".jsonl",".jsonl.gz",".zip",".7z",".rar",".parquet",".sqlite",".db",".bak",".part")
 TIME_FIELDS=("from","to","end","timestamp","timestamp_utc","time_utc","fecha_utc","datetime_utc",
              "timestamp_inicio","timestamp_fin","timestamp_apertura","timestamp_cierre",
-             "fecha_hora","fecha_apertura","fecha_cierre","time","date","fecha","datetime")
-UTC_FIELDS={"timestamp_utc","time_utc","fecha_utc","datetime_utc"}
+             "fecha_hora","fecha_apertura","fecha_cierre","time","date","fecha","datetime",
+             "fecha_apertura_registro_local_utc","fecha_conciliacion_local_utc")
+UTC_FIELDS={"timestamp_utc","time_utc","fecha_utc","datetime_utc",
+            "fecha_apertura_registro_local_utc","fecha_conciliacion_local_utc"}
+
+# Only public, fixed diagnostic codes: never export arbitrary exception text.
+DIAGNOSTIC_CODES=frozenset({
+    "NO_SEALED_RECORDS", "UNRESOLVED_TIMEZONE", "INVALID_EPOCH",
+    "AMBIGUOUS_DATETIME_PRECISION", "UNRESOLVED_TIMESTAMP",
+    "INVALID_CSV_HEADER", "NO_RECOGNIZED_TIMESTAMP", "MALFORMED_CSV_ROW",
+    "ROW_WITHOUT_TIMESTAMP", "EMPTY_CSV", "SOURCE_CHANGED",
+    "LINK_NOT_ALLOWED", "INVALID_SEGMENT_PATH", "MANIFEST_MISMATCH",
+    "INVALID_CANDLE_BOUNDARY", "INVALID_RAW_TIMESTAMP", "SEGMENT_CHANGED",
+    "CAPTURE_CHANGED", "INVALID_OR_INCOMPLETE_MANIFEST",
+    "INVALID_COMPRESSION_MANIFEST", "SEGMENT_SET_MISMATCH",
+})
+
+def diagnostic_reason(prefix, exc):
+    result=prefix+":"+type(exc).__name__
+    if type(exc) is ValueError and len(exc.args)==1 and isinstance(exc.args[0],str):
+        if exc.args[0] in DIAGNOSTIC_CODES:
+            result+=":"+exc.args[0]
+    return result
 
 
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -170,7 +191,7 @@ def inventory(root,seed,*,progress=None):
                 # No arbitrary report/archive/database parsing, no extraction.
                 note(path,"UNPARSED_RESEARCH_ARTIFACT")
         except (OSError,ValueError,KeyError,TypeError,UnicodeError,csv.Error,OverflowError) as exc:
-            note(path,"SOURCE_UNRESOLVED:"+type(exc).__name__)
+            note(path,diagnostic_reason("SOURCE_UNRESOLVED",exc))
 
     def walk(folder):
         try:
@@ -182,7 +203,7 @@ def inventory(root,seed,*,progress=None):
                     s,incomplete=capture_source(folder);add(folder,s)
                     if incomplete:note(folder,"INCOMPLETE_CAPTURE_UNSEALED_SUFFIX")
                 except (OSError,ValueError,KeyError,TypeError,UnicodeError,OverflowError) as exc:
-                    note(folder,"CAPTURE_UNRESOLVED:"+type(exc).__name__)
+                    note(folder,diagnostic_reason("CAPTURE_UNRESOLVED",exc))
                 return
             if folder.name.startswith("pilot_") and not m.is_file():
                 note(folder,"MISSING_PILOT_MANIFEST")
@@ -225,3 +246,4 @@ def main():
     print("Informe:",a.output.name)
 
 if __name__=="__main__":main()
+
