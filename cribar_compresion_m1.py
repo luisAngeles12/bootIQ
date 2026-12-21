@@ -33,7 +33,8 @@ def proxy_label(target,direction):
     if target["close"]==target["open"]: return "FLAT"
     return "DIRECTIONAL_MATCH" if (target["close"]>target["open"])==(direction=="call") else "DIRECTIONAL_MISMATCH"
 
-def screen(bars,asset,*,families=False,volatility=False):
+def screen(bars,asset,*,families=False,volatility=False,impulse=False):
+    volatility = volatility or impulse
     families = families or volatility
     if asset not in ASSETS: raise ValueError("INVALID_ASSET")
     for b in bars: validate_bar(b)
@@ -51,6 +52,9 @@ def screen(bars,asset,*,families=False,volatility=False):
         from estrategia_volatilidad_contextual_v1 import NAMES as VOL_NAMES, contrasts
         by_detector.update({n:[] for n in VOL_NAMES})
         feature_rows=[]
+    if impulse:
+        from estrategia_impulso_retroceso_v1 import NAMES as IMP_NAMES,candidates as impulse_candidates
+        by_detector.update({n:[] for n in IMP_NAMES})
     for i in range(24,len(bars)):
         history,target=bars[i-24:i],bars[i]
         if any(a["from"]+60!=b["from"] for a,b in zip(history,history[1:]+[target])):
@@ -73,6 +77,8 @@ def screen(bars,asset,*,families=False,volatility=False):
                 for parent,f in features.items():
                     feature_rows.append(dict(detector=parent,asset=asset,minute=target["from"],
                                              label=proxy_label(target,directions[parent]),**f))
+            if impulse:
+                directions.update(impulse_candidates(history,regime))
             for name,d in directions.items():
                 if d:
                     by_detector[name].append(dict(asset=asset,minute=target["from"],direction=d,
@@ -143,7 +149,7 @@ def seals():
                              "Reconstructed M1 and broker historical M1 are distinct sources",
                              "Development only; no independent validation"])
 
-def csv_study(path,sha,asset,*,families=False,volatility=False):
+def csv_study(path,sha,asset,*,families=False,volatility=False,impulse=False):
     raw=Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest()!=sha:raise ValueError("CSV_HASH_MISMATCH")
     reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
@@ -158,7 +164,7 @@ def csv_study(path,sha,asset,*,families=False,volatility=False):
                          low=float(row["min"]),close=float(row["close"])))
     if not bars:raise ValueError("EMPTY_CSV")
     return dict(asset=asset,csv_sha256=sha,first_minute=bars[0]["from"],
-                last_minute=bars[-1]["from"],**screen(bars,asset,families=families,volatility=volatility),**seals())
+                last_minute=bars[-1]["from"],**screen(bars,asset,families=families,volatility=volatility,impulse=impulse),**seals())
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -170,11 +176,12 @@ def main():
     p.add_argument("--asset")
     p.add_argument("--familias",action="store_true",help="All 12 frozen exploratory hypotheses and BASE; CSV only")
     p.add_argument("--volatilidad",action="store_true",help="Fixed volatility contrasts; CSV only")
+    p.add_argument("--impulso",action="store_true",help="Fixed impulse/pullback comparison; CSV only")
     a=p.parse_args()
-    if a.capture and a.replay_report and not a.asset and not a.familias and not a.volatilidad:
+    if a.capture and a.replay_report and not a.asset and not a.familias and not a.volatilidad and not a.impulso:
         r=capture_study(a.capture,a.sha,a.replay_report)
     elif a.csv and a.asset and not a.replay_report:
-        r=csv_study(a.csv,a.sha,a.asset,families=a.familias,volatility=a.volatilidad)
+        r=csv_study(a.csv,a.sha,a.asset,families=a.familias,volatility=a.volatilidad,impulse=a.impulso)
     else:p.error("capture requires replay-report; csv requires asset")
     print(json.dumps(r,indent=2,allow_nan=False))
 
