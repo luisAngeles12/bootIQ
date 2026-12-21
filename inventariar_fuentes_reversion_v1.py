@@ -11,6 +11,9 @@ import json
 import os
 import re
 import stat
+import tempfile
+import zipfile
+import zlib
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -40,6 +43,8 @@ DIAGNOSTIC_CODES=frozenset({
     "INVALID_CANDLE_BOUNDARY", "INVALID_RAW_TIMESTAMP", "SEGMENT_CHANGED",
     "CAPTURE_CHANGED", "INVALID_OR_INCOMPLETE_MANIFEST",
     "INVALID_COMPRESSION_MANIFEST", "SEGMENT_SET_MISMATCH",
+    "ARCHIVE_LAYOUT_UNSUPPORTED", "ARCHIVE_BUDGET_EXCEEDED",
+    "ARCHIVE_CHANGED", "ARCHIVE_INCOMPLETE", "ARCHIVE_MEMBER_INVALID",
 })
 
 def diagnostic_reason(prefix, exc):
@@ -138,6 +143,87 @@ def capture_source(path):
                 manifest_sha256=sha(raw),records=count,max_timestamp_ns=maximum,session=m["session"]),incomplete
 
 
+def capture_zip_source(path):
+    """Verify only single-pilot archives, never extract into the research tree.
+
+    This is historical inventory, not evidence of an independent trial. Unknown
+    layouts and incomplete captures are deliberately left for manual review.
+    """
+    path=Path(path)
+    if unsafe_link(path):raise ValueError("LINK_NOT_ALLOWED")
+    max_stored=256*1024*1024
+    max_raw=1024*1024*1024
+    before=path.stat()
+    if before.st_size>max_stored:raise ValueError("ARCHIVE_BUDGET_EXCEEDED")
+    digest=file_digest(path)
+    with zipfile.ZipFile(path) as z, tempfile.TemporaryDirectory(prefix="bootiq_archive_") as tmp:
+        infos=z.infolist()
+        if not infos or len(infos)>1025 or sum(i.file_size for i in infos)>max_stored:
+            raise ValueError("ARCHIVE_BUDGET_EXCEEDED")
+        if len({i.filename for i in infos})!=len(infos):
+            raise ValueError("ARCHIVE_MEMBER_INVALID")
+        session=None; members={}
+        for i in infos:
+            name=i.filename
+            match=re.fullmatch(r"(pilot_[A-Za-z0-9_-]{1,74})/(manifest\.json|segment_[0-9]{6}\.jsonl(?:\.gz)?)?",name)
+            mode=(i.external_attr>>16)&0xffff
+            if not match or (mode and stat.S_IFMT(mode) not in (0,stat.S_IFREG,stat.S_IFDIR)) or i.flag_bits&1:
+                raise ValueError("ARCHIVE_MEMBER_INVALID")
+            if session is None:session=match[1]
+            if session!=match[1]:raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+            leaf=match[2]
+            if leaf:
+                if i.is_dir() or stat.S_IFMT(mode)==stat.S_IFDIR:
+                    raise ValueError("ARCHIVE_MEMBER_INVALID")
+                members[leaf]=i
+            elif not i.is_dir() or i.file_size:
+                raise ValueError("ARCHIVE_MEMBER_INVALID")
+        if "manifest.json" not in members:
+            raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        if members["manifest.json"].file_size>1024*1024:
+            raise ValueError("ARCHIVE_BUDGET_EXCEEDED")
+        with z.open(members["manifest.json"]) as f:
+            raw=f.read(1024*1024+1)
+        if len(raw)>1024*1024:raise ValueError("ARCHIVE_BUDGET_EXCEEDED")
+        m=json.loads(raw)
+        if not isinstance(m,dict):raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        if m.get("capture_state")!="COMPLETE":raise ValueError("ARCHIVE_INCOMPLETE")
+        seg=m["segments"]
+        if not isinstance(seg,list) or not seg or len(seg)>1024:
+            raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        if any(not isinstance(s,dict) or not isinstance(s.get("file"),str) for s in seg):
+            raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        if not isinstance(m.get("annotation"),dict):raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        names=[s["file"] for s in seg]
+        if len(set(names))!=len(names) or set(members)!=set(names+["manifest.json"]):
+            raise ValueError("ARCHIVE_LAYOUT_UNSUPPORTED")
+        if (any(type(s["bytes"]) is not int or not 0<s["bytes"]<=32*1024*1024 for s in seg)
+                or sum(s["bytes"] for s in seg)>max_raw
+                or type(m["max_bytes"]) is not int or not 0<m["max_bytes"]<=32*1024*1024
+                or type(m["annotation"]["capacity"]) is not int
+                or not 0<m["annotation"]["capacity"]<=200000):
+            raise ValueError("ARCHIVE_BUDGET_EXCEEDED")
+        dest=Path(tmp)/session
+        dest.mkdir()
+        (dest/"manifest.json").write_bytes(raw)
+        for name in names:
+            i=members[name]
+            # Paths were strictly allowlisted above; use bounded streaming.
+            with z.open(i) as src,(dest/name).open("xb") as out:
+                remaining=i.file_size
+                while remaining:
+                    block=src.read(min(1024*1024,remaining))
+                    if not block:raise ValueError("ARCHIVE_MEMBER_INVALID")
+                    out.write(block);remaining-=len(block)
+                if src.read(1):raise ValueError("ARCHIVE_MEMBER_INVALID")
+        result,incomplete=capture_source(dest)
+        if incomplete:raise ValueError("ARCHIVE_INCOMPLETE")
+    after=path.stat()
+    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns) or file_digest(path)!=digest:
+        raise ValueError("ARCHIVE_CHANGED")
+    return result
+
+
 def load_seed(path):
     data=json.loads(Path(path).read_bytes())
     if data.get("global_boundary_certified") is not False or data.get("authorizes_trades") is not False or data.get("authorizes_learning") is not False:
@@ -187,6 +273,11 @@ def inventory(root,seed,*,progress=None):
             name=path.name.lower()
             if name.endswith(".csv"):
                 add(path,csv_source(path))
+            elif name.startswith("bootiq_captura") and name.endswith(".zip"):
+                try:
+                    add(path,capture_zip_source(path))
+                except (zipfile.BadZipFile,RuntimeError,EOFError,NotImplementedError,zlib.error,AttributeError):
+                    note(path,"ARCHIVE_UNRESOLVED")
             elif name.endswith(REVIEW_SUFFIXES) or ".bak_" in name:
                 # No arbitrary report/archive/database parsing, no extraction.
                 note(path,"UNPARSED_RESEARCH_ARTIFACT")
