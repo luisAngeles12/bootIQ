@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 from validar_reversion_prospectiva_v1 import (
-    slots,plan,validate_plan,digest,score,preflight,evaluate,KNOWN_CONSUMED,MIN_KNOWN_BOUNDARY_NS,
+    slots,plan,validate_plan,digest,score,preflight,evaluate,KNOWN_CONSUMED,MIN_KNOWN_BOUNDARY_NS,DAYS,
 )
 from tests.test_evaluar_reversion_contraria_v1 import row,report,MATCH,LOSS
 
@@ -47,8 +47,8 @@ class Tests(unittest.TestCase):
     def test_full_synthetic_horizon_meets_math_only(self):
         r=score(*fixture())
         self.assertEqual(r["status"],"REVIEW_REQUIRED")
-        self.assertEqual(r["selected"],400)
-        self.assertEqual(r["chronological_blocks"]["complete_blocks"],20)
+        self.assertEqual(r["selected"],20*DAYS)
+        self.assertEqual(r["chronological_blocks"]["complete_blocks"],DAYS)
         self.assertFalse(r["authorizes_trades"])
         self.assertFalse(r["authorizes_learning"])
     def test_favorable_tiny_sample_is_inconclusive(self):
@@ -62,7 +62,7 @@ class Tests(unittest.TestCase):
         self.assertIn("RATE_BELOW_60_PERCENT",r["performance_failures"])
     def test_blocks_cross_days_without_selecting_winners(self):
         r=score(*fixture(win_count=10,per_day=10,eligible=2000))
-        self.assertEqual(r["chronological_blocks"]["complete_blocks"],10)
+        self.assertEqual(r["chronological_blocks"]["complete_blocks"],DAYS//2)
         self.assertEqual(r["status"],"REVIEW_REQUIRED")
     def test_unverified_is_inconclusive_and_not_win(self):
         reports,eligible,days=fixture()

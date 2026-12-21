@@ -2,7 +2,7 @@
 
 Plan and code hashes must be committed externally before collection. A
 complete, audited prior inventory is a prerequisite, not proven by JSON.
-All 20 predeclared UTC slots must be supplied, no best-session selection.
+All 25 predeclared UTC slots must be supplied, no best-session selection.
 """
 import argparse
 import hashlib
@@ -21,9 +21,12 @@ from evaluar_reversion_contraria_v1 import audit as frozen_audit,diagnose,CANDID
 from auditar_robustez_familias_intravela import summary,blocks_by_unique_minute
 
 NS=10**9
-DAYS=20
+DAYS=25
 SLOT_HOURS=6
-MIN_SPAN_SECONDS=4*3600+45*60
+MIN_SPAN_SECONDS=3*3600+45*60
+CAPTURE_SECONDS=14400
+CAPTURE_TIMEOUT=15000
+START_GRACE_SECONDS=600
 MIN_OUTCOMES=200
 MIN_ACTIVE_DAYS=10
 MIN_COVERAGE=.05
@@ -41,7 +44,10 @@ KNOWN_CONSUMED={
     "af8f0bd771b4cd29f313de3a780a1bcc4459f438c58a142c635c97eb3edcb242",
 }
 CODE_FILES=(
- "validar_reversion_prospectiva_v1.py","evaluar_reversion_contraria_v1.py",
+ "validar_reversion_prospectiva_v1.py","recoger_reversion_programada_v1.py",
+ "supervisor_intravela_v2.py","piloto_intravela_v2.py","recibir_intravela_v2.py",
+ "bloqueo_intravela_v2.py","energia_intravela_v2.py","telemetria_intravela_v2.py",
+ "evaluar_reversion_contraria_v1.py",
  "auditar_presion_intravela.py","auditar_confluencia_contextual.py","auditar_estabilidad_contextual.py",
  "auditar_repetibilidad_contextual.py","auditar_robustez_familias_intravela.py",
  "comparar_familias_intravela_desarrollo.py","reconciliar_resultados_intravela_v2.py",
@@ -92,19 +98,20 @@ def plan(start_day,hour,inventory_raw,*,now=None):
     timeline=slots(start_day,hour)
     now=datetime.now(timezone.utc).timestamp() if now is None else now
     if timeline[0]["start"]<=now or timeline[0]["start"]*NS<=prior:raise ValueError("HORIZON_NOT_FUTURE")
-    return dict(protocol="REVERSAL_PROSPECTIVE_V1",candidate=CANDIDATE,
+    return dict(protocol="REVERSAL_PROSPECTIVE_V1_1",candidate=CANDIDATE,
                 authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
                 start_day=start_day,utc_hour=hour,slots=timeline,prior_max_timestamp_ns=prior,
                 prior_inventory_sha256=digest(inventory_raw),prior_manifest_sha256=sorted(hashes),
                 code_sha256=code_hashes(),coverage_denominator="ALL_EVALUATED_24_M1_WINDOWS",
-                minimum_session_span_seconds=MIN_SPAN_SECONDS,bootstrap_seed=BOOTSTRAP_SEED,
+                minimum_session_span_seconds=MIN_SPAN_SECONDS,capture_seconds=CAPTURE_SECONDS,
+                capture_timeout_seconds=CAPTURE_TIMEOUT,start_grace_seconds=START_GRACE_SECONDS,bootstrap_seed=BOOTSTRAP_SEED,
                 bootstrap_reps=BOOTSTRAP_REPS,payouts=list(PAYOUTS),
                 external_preregistration_required=True)
 
 
 def validate_plan(p,expected_sha,raw,inventory_raw):
     if digest(raw)!=expected_sha:raise ValueError("PLAN_HASH_MISMATCH")
-    if p.get("protocol")!="REVERSAL_PROSPECTIVE_V1" or p.get("candidate")!=CANDIDATE:raise ValueError("WRONG_PROTOCOL")
+    if p.get("protocol")!="REVERSAL_PROSPECTIVE_V1_1" or p.get("candidate")!=CANDIDATE:raise ValueError("WRONG_PROTOCOL")
     # Reconstruct exact plan relative to a time just before horizon; never
     # infer the real preregistration time from editable JSON.
     reconstructed=plan(p["start_day"],p["utc_hour"],inventory_raw,now=p["slots"][0]["start"]-1)
