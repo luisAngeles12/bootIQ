@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from inventariar_fuentes_reversion_v1 import inventory,csv_source,timestamp_ns,NS
+from inventariar_fuentes_reversion_v1 import inventory,csv_source,timestamp_ns,NS,diagnostic_reason
 from almacenar_intravela_v2 import SegmentWriter
 from recibir_intravela_v2 import Receiver
 
@@ -80,3 +80,33 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["needs_review_count"],1)
         self.assertEqual(r["review"][0]["reason"],"INCOMPLETE_CAPTURE_UNSEALED_SUFFIX")
         self.assertTrue(any(s["kind"]=="LOCAL_SEALED_PREFIX" for s in r["sources"]))
+
+
+    def test_explicit_history_utc_fields_include_conciliation(self):
+        p=self.data/"historial.csv"
+        p.write_text("fecha,fecha_apertura_registro_local_utc,fecha_conciliacion_local_utc\n"
+                     "2026-12-20T14:00:00Z,2026-12-20T14:00:00Z,2026-12-20T14:02:00Z\n")
+        self.assertEqual(csv_source(p)["max_timestamp_ns"],
+                         timestamp_ns("2026-12-20T14:02:00Z","fecha"))
+
+    def test_legacy_ambiguous_date_is_not_ignored_even_with_utc_column(self):
+        p=self.data/"historial.csv"
+        p.write_text("fecha,fecha_conciliacion_local_utc\n"
+                     "2026-12-20 10:00:00,2026-12-20T14:02:00Z\n")
+        r=inventory(self.root,self.seed)
+        self.assertEqual(r["needs_review_count"],1)
+        self.assertEqual(r["review"][0]["reason"],
+                         "SOURCE_UNRESOLVED:ValueError:UNRESOLVED_TIMEZONE")
+        self.assertFalse(r["global_boundary_certified"])
+
+    def test_empty_capture_remains_review_blocker_with_exact_reason(self):
+        writer=SegmentWriter(self.data,"pilot_empty")
+        writer.finish(complete=False)
+        r=inventory(self.root,self.seed)
+        self.assertEqual(r["review"][0]["reason"],
+                         "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS")
+        self.assertFalse(r["global_boundary_certified"])
+
+    def test_diagnostic_redacts_arbitrary_exception_text(self):
+        self.assertEqual(diagnostic_reason("SOURCE_UNRESOLVED",ValueError("secret token")),
+                         "SOURCE_UNRESOLVED:ValueError")
