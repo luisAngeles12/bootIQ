@@ -1,0 +1,52 @@
+{
+  "status": "EXPLICIT_DEVELOPMENT_SOURCES_ONLY",
+  "global_boundary_certified": false,
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "sources": [
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_f15d0cc15b414e229917e3169e9c69d6",
+      "manifest_sha256": "f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c",
+      "records": 233416,
+      "max_timestamp_ns": 1797651120000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_cc024bbb62914649bc163477aea1eb34",
+      "manifest_sha256": "3f737020f763fb95cdb93b5a8bf128450204ab03c9e844353c705ed715fd94a4",
+      "records": 233533,
+      "max_timestamp_ns": 1797740700000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_e587edc3aafd4fb38ca5d55b07630f1b",
+      "manifest_sha256": "920396ff1ca93a2de48e25da9fc764a56b9312cefbb4ed19e114a88c09f39c4f",
+      "records": 14615,
+      "max_timestamp_ns": 1797789060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_oos-EURUSD-OTC.csv",
+      "manifest_sha256": "1fbda94a110aefffe06f5c173980a460e335254c742d20a8fb148c27faaa979c",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_1m_actual_20260918_raw-AUDUSD-OTC.csv",
+      "manifest_sha256": "4aa28cedb609688a64d75a00cfa4caded8cef8e4308eae0ba7cabad24e9742d7",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_oos3_d6_raw-USDINR-OTC.csv",
+      "manifest_sha256": "af8f0bd771b4cd29f313de3a780a1bcc4459f438c58a142c635c97eb3edcb242",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    }
+  ],
+  "max_timestamp_ns": 1797789060000000000
+}
