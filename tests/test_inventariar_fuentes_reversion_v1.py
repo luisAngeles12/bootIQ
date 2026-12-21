@@ -1,9 +1,10 @@
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
-from inventariar_fuentes_reversion_v1 import inventory,csv_source,timestamp_ns,NS,diagnostic_reason
+from inventariar_fuentes_reversion_v1 import inventory,csv_source,timestamp_ns,NS,diagnostic_reason,capture_zip_source
 from almacenar_intravela_v2 import SegmentWriter
 from recibir_intravela_v2 import Receiver
 
@@ -110,3 +111,54 @@ class Tests(unittest.TestCase):
     def test_diagnostic_redacts_arbitrary_exception_text(self):
         self.assertEqual(diagnostic_reason("SOURCE_UNRESOLVED",ValueError("secret token")),
                          "SOURCE_UNRESOLVED:ValueError")
+
+    def make_zip(self,session):
+        folder=self.data/session
+        archive=self.root/"bootiq_captura_test.zip"
+        with zipfile.ZipFile(archive,"w") as z:
+            for path in folder.iterdir():
+                z.write(path,session+"/"+path.name)
+        return archive
+
+    def test_zip_complete_duplicate_is_verified_without_double_count(self):
+        self.make_capture("pilot_zip",True)
+        a=self.make_zip("pilot_zip")
+        r=inventory(self.root,self.seed)
+        self.assertEqual(r["duplicate_copies"],1)
+        self.assertEqual(len(r["sources"]),2)
+        self.assertEqual(r["needs_review_count"],0)
+        self.assertFalse(r["global_boundary_certified"])
+        self.assertTrue(a.exists())
+
+    def test_zip_incomplete_is_not_promoted(self):
+        self.make_capture("pilot_zip",False)
+        a=self.make_zip("pilot_zip")
+        with self.assertRaisesRegex(ValueError,"ARCHIVE_INCOMPLETE"):
+            capture_zip_source(a)
+
+    def test_zip_rejects_extra_and_traversal_members(self):
+        self.make_capture("pilot_zip",True)
+        a=self.make_zip("pilot_zip")
+        with zipfile.ZipFile(a,"a") as z:
+            z.writestr("pilot_zip/../escape",b"bad")
+        with self.assertRaisesRegex(ValueError,"ARCHIVE_MEMBER_INVALID"):
+            capture_zip_source(a)
+        self.assertFalse((self.root/"escape").exists())
+
+    def test_zip_tampered_segment_rejected(self):
+        self.make_capture("pilot_zip",True)
+        folder=self.data/"pilot_zip"
+        seg=next(folder.glob("segment_*"))
+        seg.write_bytes(seg.read_bytes()+b"bad")
+        a=self.make_zip("pilot_zip")
+        with self.assertRaises(ValueError):
+            capture_zip_source(a)
+
+    def test_zip_invalid_manifest_remains_pending(self):
+        a=self.root/"bootiq_captura_invalid.zip"
+        with zipfile.ZipFile(a,"w") as z:
+            z.writestr("pilot_zip/manifest.json","[]")
+        r=inventory(self.root,self.seed)
+        self.assertEqual(r["needs_review_count"],1)
+        self.assertEqual(r["local_sources_read"],0)
+        self.assertFalse(r["global_boundary_certified"])
