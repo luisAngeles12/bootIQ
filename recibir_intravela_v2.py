@@ -37,12 +37,33 @@ def _is_large_catalog(raw):
 class CaptureContinuity:
     def __init__(self):
         self.previous=(time.monotonic_ns(),time.time_ns())
+        self.phase="INITIALIZATION"
+        self.previous_phase=self.phase
+        self.checks=0
+        self.max_monotonic_ns=0
+        self.max_abs_wall_ns=0
+        self.first_breach=None
+
+    def report(self):
+        return dict(limit_ns=MAX_CAPTURE_PAUSE_NS,checks=self.checks,
+                    max_monotonic_ns=self.max_monotonic_ns,max_abs_wall_ns=self.max_abs_wall_ns,
+                    first_breach=self.first_breach)
 
     def check(self):
         now=(time.monotonic_ns(),time.time_ns())
         mono,wall=(a-b for a,b in zip(now,self.previous))
         self.previous=now
+        self.checks+=1
+        self.max_monotonic_ns=max(self.max_monotonic_ns,mono)
+        self.max_abs_wall_ns=max(self.max_abs_wall_ns,abs(wall))
+        before=self.previous_phase
+        self.previous_phase=self.phase
         if mono<0 or mono>MAX_CAPTURE_PAUSE_NS or abs(wall)>MAX_CAPTURE_PAUSE_NS:
+            if self.first_breach is None:
+                self.first_breach=dict(monotonic_delta_ns=mono,wall_delta_ns=wall,
+                    monotonic_exceeded=mono<0 or mono>MAX_CAPTURE_PAUSE_NS,
+                    wall_exceeded=abs(wall)>MAX_CAPTURE_PAUSE_NS,
+                    previous_phase=before,current_phase=self.phase)
             raise RuntimeError("CAPTURE_PROCESS_GAP")
 
 class Receiver:
@@ -236,6 +257,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
         monitor.start()
         ws.on_message=observe
         for asset in ACTIVOS:
+            continuity.phase="SUBSCRIPTION"
             check()
             if receiver.failed.is_set():
                 raise RuntimeError("CAPTURE_FAILED:"+str(receiver.reason))
@@ -254,6 +276,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
             if now>=deadline:
                 break
             begin=time.perf_counter_ns()
+            continuity.phase="CAPTURE_LOOP"
             check()
             receiver.timing.observe("session_check",begin,time.perf_counter_ns())
             if receiver.failed.is_set():
@@ -264,6 +287,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
                       f"remaining={seconds-elapsed}s written={receiver.written}",flush=True)
                 next_progress=now+60
             time.sleep(.25)
+        continuity.phase="DEADLINE"
         check()
         complete=True
     except BaseException as exc:
@@ -276,6 +300,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
             if complete:
                 try:
                     for code in subscribed:
+                        continuity.phase="UNSUBSCRIPTION"
                         check()
                         api.unsubscribe_all_size(code)
                     check()
@@ -285,6 +310,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
                 activity=monitor.finish()
             finally:
                 try:
+                    continuity.phase="FINALIZATION"
                     continuity.check()
                 except RuntimeError as exc:
                     receiver.fail(str(exc))
@@ -296,7 +322,7 @@ def capture(iq,root,session,seconds,*,capacity=4096,compression_level=None,disk_
                                 accepted=receiver.accepted,ignored=receiver.ignored,
                                 written=receiver.written,highwater=receiver.highwater,
                                 consumer_alive=receiver.thread.is_alive(),
-                                timing=receiver.timing.report(),activity=activity,
+                                timing=receiver.timing.report(),activity=activity,continuity=continuity.report(),
                                 authorizes_trades=False,authorizes_learning=False,
                                 evaluation_sealed=True)
                 atomic_json(Path(root)/(session+"_failure.json"),diagnostic)
