@@ -1,0 +1,122 @@
+"""One exploratory four-hour PRACTICE quote capture, no orders or scoring.
+
+This is NOT a prospective validation plan. Pending old inventory reviews remain
+pending. An accepted capture is quarantined even if temporal checks pass.
+"""
+import argparse
+import json
+import re
+import subprocess
+import time
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from almacenar_intravela_v2 import atomic_json, verify
+from bloqueo_intravela_v2 import CaptureLock, DEFAULT_LOCK
+from recoger_reversion_programada_v1 import command, accepted_capture
+import validar_reversion_prospectiva_v1 as prior
+import validar_complementariedad_prospectiva_v1 as union
+
+ROOT=Path(__file__).resolve().parent
+NAME='data_intravela_cuarentena_v1'
+ARCHIVE='bootiq_cuarentena_practice_v1.zip'
+FLAGS=dict(authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
+           global_boundary_certified=False,confirmatory_evidence=False)
+
+
+def create(now):
+    known=[s for n in (union.SEED,union.REPORTED) for s in json.loads((ROOT/n).read_bytes())['sources']]
+    hashes=sorted({s['manifest_sha256'] for s in known}|prior.KNOWN_CONSUMED)
+    boundary=max(prior.MIN_KNOWN_BOUNDARY_NS,*(s['max_timestamp_ns'] for s in known))
+    start=int(now)-60
+    if start*prior.NS<=boundary:raise ValueError('CLOCK_BEFORE_KNOWN_BOUNDARY')
+    return dict(protocol='EXPLORATORY_QUARANTINE_V1',**FLAGS,created_at=int(now),
+                capture_seconds=prior.CAPTURE_SECONDS,capture_timeout=prior.CAPTURE_TIMEOUT,
+                slot=dict(day=datetime.fromtimestamp(start,timezone.utc).date().isoformat(),
+                          start=start,end=start+prior.SLOT_HOURS*3600),
+                prior_manifest_sha256=hashes,prior_max_timestamp_ns=boundary,
+                code_sha256=prior.code_hashes()|union.extra_hashes()|{Path(__file__).name:prior.digest(Path(__file__).read_bytes())})
+
+
+def verify_frozen(plan,path,sha):
+    if prior.digest(path.read_bytes())!=sha or create(plan['created_at'])!=plan:
+        raise ValueError('QUARANTINE_PLAN_OR_CODE_CHANGED')
+
+
+def export(root,pilot,sha,plan,receipt):
+    pilot=Path(pilot); root=Path(root).resolve()
+    if pilot.is_symlink() or root not in pilot.resolve().parents or not re.fullmatch(r'pilot_[0-9a-f]{32}',pilot.name):
+        raise ValueError('UNSAFE_CAPTURE_PATH')
+    manifest=pilot/'manifest.json'
+    if manifest.is_symlink() or prior.digest(manifest.read_bytes())!=sha:raise ValueError('CAPTURE_HASH_MISMATCH')
+    m=json.loads(manifest.read_bytes())
+    if m['session']!=pilot.name:raise ValueError('SESSION_MISMATCH')
+    names=['manifest.json',*(s['file'] for s in m['segments'])]
+    for n in names:
+        if n!='manifest.json' and not re.fullmatch(r'segment_[0-9]{6}\.jsonl(?:\.gz)?',n):raise ValueError('UNSAFE_SEGMENT')
+        if (pilot/n).is_symlink() or not (pilot/n).is_file():raise ValueError('UNSAFE_SEGMENT')
+    if verify(pilot)!=m:raise ValueError('MANIFEST_CHANGED')
+    raw_plan=(root/'plan.json').read_bytes()
+    if prior.digest(raw_plan)!=receipt['plan_sha256'] or json.loads(raw_plan)!=plan:raise ValueError('PLAN_HASH_MISMATCH')
+    dest=root/ARCHIVE; tmp=dest.with_suffix('.zip.part')
+    # Allowlisted raw files only; no logs, account balances, local paths or credentials.
+    if dest.exists():raise FileExistsError('OUTPUT_EXISTS')
+    with zipfile.ZipFile(tmp,'x',compression=zipfile.ZIP_STORED) as z:
+        z.writestr('plan.json',raw_plan)
+        z.writestr('receipt.json',json.dumps(receipt,sort_keys=True,allow_nan=False))
+        for n in names:z.write(pilot/n,f'{pilot.name}/{n}')
+    with zipfile.ZipFile(tmp) as z:
+        if z.testzip() is not None:raise ValueError('EXPORT_CRC_FAILED')
+    tmp.rename(dest)
+    return dest
+
+
+def capture_once(root,*,clock=time.time,runner=subprocess.run,admit=accepted_capture,check=prior.preflight,bundle=export):
+    root=Path(root).resolve(); plan=create(clock())
+    # A second invocation must never silently replace or retry an attempt.
+    root.mkdir(parents=False,exist_ok=False)
+    path=root/'plan.json';atomic_json(path,plan);sha=prior.digest(path.read_bytes())
+    state=dict(status='RUNNING',**FLAGS,plan_sha256=sha,started_at=int(clock()))
+    state_path=root/'state.json';atomic_json(state_path,state)
+    try:
+        verify_frozen(plan,path,sha)
+        if clock()>plan['slot']['start']+prior.START_GRACE_SECONDS:raise ValueError('START_WINDOW_MISSED')
+        dest=root/'capture';dest.mkdir()
+        proc=runner(command(dest),timeout=prior.CAPTURE_TIMEOUT+60,check=False)
+        if proc.returncode!=0:raise RuntimeError('SUPERVISOR_EXIT_NONZERO')
+        pilot,digest=admit(dest)
+        verify_frozen(plan,path,sha)
+        try:
+            session=check(plan['slot'],pilot,digest,plan['prior_max_timestamp_ns'],set(plan['prior_manifest_sha256']))
+            if session!=Path(pilot).name:raise ValueError('SESSION_MISMATCH')
+            temporal='KNOWN_BOUNDARY_AND_SLOT_CHECK_PASSED'
+        except (ValueError,KeyError,TypeError,OSError):
+            # Still export an integrity-verified capture for diagnostics, but
+            # never treat a temporal failure as eligible or independent.
+            temporal='TEMPORAL_REVIEW_REQUIRED'
+        receipt=dict(status='QUARANTINED_DATA_ONLY',**FLAGS,temporal_status=temporal,
+                     plan_sha256=sha,manifest_sha256=digest,session=Path(pilot).name,ended_at=int(clock()))
+        archive=bundle(root,pilot,digest,plan,receipt)
+        state=dict(receipt,archive=archive.name)
+    except KeyboardInterrupt:
+        state.update(status='INTERRUPTED',ended_at=int(clock()))
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError,subprocess.TimeoutExpired) as exc:
+        state.update(status='FAILED',error_type=type(exc).__name__,ended_at=int(clock()))
+    atomic_json(state_path,state)
+    return state
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--run',action='store_true');a=p.parse_args()
+    if not a.run:p.error('Explicit --run required (PRACTICE quotes only).')
+    from config import MODO_CUENTA
+    if MODO_CUENTA!='PRACTICE':raise RuntimeError('PRACTICE_REQUIRED')
+    print('PRACTICE: solo captura de datos (4 horas). No operaciones. No reiniciar si falla.',flush=True)
+    with CaptureLock(DEFAULT_LOCK.with_name('.intravela_v2.schedule.lock')):
+        result=capture_once(ROOT/NAME)
+    print(json.dumps(result,indent=2,allow_nan=False))
+    if result['status']!='QUARANTINED_DATA_ONLY':raise SystemExit(1)
+    print('Archivo para compartir:',Path(NAME)/result['archive'])
+
+if __name__=='__main__':main()
