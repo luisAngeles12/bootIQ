@@ -37,6 +37,12 @@ class Tests(unittest.TestCase):
         self.assertTrue(result['unsealed_suffix_excluded'])
         with zipfile.ZipFile(self.root/r.ARCHIVE) as z:
             self.assertEqual(set(z.namelist()),{'plan.json','receipt.json',self.pilot.name+'/manifest.json',self.pilot.name+'/segment_000001.jsonl.gz'})
+    def test_interruption_metadata_filters_private_values(self):
+        atomic_json(self.pilot.parent/(self.pilot.name+'_failure.json'),dict(status='CAPTURE_INTERRUPTED',session=self.pilot.name,
+                    reason='SESSION_LOST',written=25243,accepted=30000,ignored=123,consumer_alive=False,private='do not export'))
+        d=r.interruption_summary(self.root)
+        self.assertEqual(d['failure_reason'],'SESSION_LOST');self.assertEqual(d['written'],25243)
+        self.assertNotIn('private',d);self.assertNotIn('private',json.dumps(d))
     def test_original_plan_hash_required(self):
         self.raw('COMPLETE');(self.root/'plan.json').write_text('{}')
         with self.assertRaisesRegex(ValueError,'ORIGINAL_PLAN_MISMATCH'):r.recover(self.root)
