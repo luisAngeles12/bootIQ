@@ -7,10 +7,11 @@ from tests.test_auditar_complementariedad_v1 import row,triple,MATCH,LOSS
 def inventory():
     known=[x for name in (v.SEED,v.REPORTED) for x in json.loads((v.ROOT/name).read_bytes())["sources"]]
     s=list({x["manifest_sha256"]:x for x in known}.values())
+    boundary=max(v.prior.MIN_KNOWN_BOUNDARY_NS,*(x["max_timestamp_ns"] for x in s))
     return dict(status="AUDITED_SOURCE_INVENTORY",global_boundary_certified=True,review=[],
                 needs_review_count=0,authorizes_trades=False,authorizes_learning=False,
-                sources=[dict(x,max_timestamp_ns=max(x["max_timestamp_ns"],v.prior.MIN_KNOWN_BOUNDARY_NS)) for x in s],
-                max_timestamp_ns=v.prior.MIN_KNOWN_BOUNDARY_NS)
+                sources=[dict(x,max_timestamp_ns=boundary) for x in s],
+                max_timestamp_ns=boundary)
 
 def raw(obj):return json.dumps(obj).encode()
 
