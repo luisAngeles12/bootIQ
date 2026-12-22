@@ -643,6 +643,14 @@
       "max_timestamp_ns": 1784745720000000000
     },
     {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "80b7100a9ed9a76e20c1e2c9094f0c801079580a3a0f7a505782a92c64d70a2a",
+      "records": 233607,
+      "max_timestamp_ns": 1797972060000000000,
+      "session": "pilot_b5b7ea38c65e4a5991f9e08be687f7f0",
+      "source": "bootiq_cuarentena_practice_v1.zip/pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+    },
+    {
       "source": "bootIQ-bootiq-v3-auditoria/data_backtest_oos3_d6_raw/turbo_FARTCOINUSD-OTC.csv",
       "kind": "HISTORICAL_M1",
       "manifest_sha256": "823675ff657de25b9ebfe0c6a2a2da3a11d0e931b3de6bd06da14e9b6efedc34",
@@ -1225,10 +1233,11 @@
       "source": "bootiq_cuarentena_recuperada_v1.zip/pilot_e3127d8ce4844941bdc19947d8627697"
     }
   ],
-  "max_timestamp_ns": 1797918660000000000,
+  "max_timestamp_ns": 1797972060000000000,
   "limitations": [
     "Known consumed source metadata only; incomplete capture suffix unresolved; not global inventory certification.",
     "Additional historical repository M1 members verified by hash and parsed; 92 byte-distinct files, overlapping price intervals do not constitute independent observations.",
-    "Recovered 2026-12-22 sealed incomplete prefix consumed in diagnostic replay; unsealed suffix excluded. No independent evidence or global certification."
+    "Recovered 2026-12-22 sealed incomplete prefix consumed in diagnostic replay; unsealed suffix excluded. No independent evidence or global certification.",
+    "Complete quarantined 2026-12-22 capture consumed in exploratory replay. No global certification or confirmatory evidence."
   ]
 }
