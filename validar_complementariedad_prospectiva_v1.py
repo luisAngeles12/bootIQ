@@ -19,9 +19,10 @@ from auditar_robustez_familias_intravela import blocks_by_unique_minute,summary
 
 ROOT=Path(__file__).resolve().parent
 SEED="inventario-complementariedad-visible.json"
+REPORTED="inventario-complementariedad-reportado.json"
 EXTRA_FILES=("validar_complementariedad_prospectiva_v1.py",
              "auditar_complementariedad_v1.py","auditar_aproximacion_nivel_v1.py",
-             "contrastar_archivos_m1.py",SEED)
+             "contrastar_archivos_m1.py",SEED,REPORTED)
 PROTOCOL="COMPLEMENTARIEDAD_PROSPECTIVA_V1"
 CRITERIA=dict(min_binary=prior.MIN_OUTCOMES,min_active_days=prior.MIN_ACTIVE_DAYS,
               min_coverage=prior.MIN_COVERAGE,min_rate=.6,min_complete_blocks=3,
@@ -37,7 +38,9 @@ def create(start_day,hour,inventory_raw,*,now=None):
     # Base plan retains every existing certification, review and time veto.
     base=prior.plan(start_day,hour,inventory_raw,now=now)
     inv=json.loads(inventory_raw)
-    known=json.loads((ROOT/SEED).read_bytes())["sources"]
+    # Both raw-verified development sources and locally reported metadata are
+    # mandatory exclusions. The latter is not a new certification or seed.
+    known=[s for name in (SEED,REPORTED) for s in json.loads((ROOT/name).read_bytes())["sources"]]
     indexed={x["manifest_sha256"]:x for x in inv["sources"]}
     if not {x["manifest_sha256"] for x in known}<=set(indexed):
         raise ValueError("COMPLEMENTARITY_CONSUMED_SOURCES_MISSING")
