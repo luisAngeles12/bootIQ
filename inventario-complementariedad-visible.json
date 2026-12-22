@@ -1,0 +1,580 @@
+{
+  "status": "EXPLICIT_COMPLEMENTARITY_DEVELOPMENT_SOURCES_ONLY",
+  "global_boundary_certified": false,
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "sources": [
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_USDMXN-OTC.csv",
+      "manifest_sha256": "02901f3f29d1cc490310cd575fd1bd6c420ef7d946561ce3833aeac13d55b176",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_AIG-OTC.csv",
+      "manifest_sha256": "064af9b0276a61f7f295e07323a8100b03795d422308b4a00a33891d22a2e176",
+      "records": 3000,
+      "max_timestamp_ns": 1788310920000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_TRON-OTC.csv",
+      "manifest_sha256": "06b16f20fc44e8ecf60bb1bae6cf0dfbdf4b58b03916dfff10f35daf92d11af6",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_SUIUSD-OTC.csv",
+      "manifest_sha256": "06f1d0d235abca3383126bc88fb6202d66ecae371285b399967f398e7ddab432",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_JP225-OTC.csv",
+      "manifest_sha256": "0838fabc1add7ff39334b62e02c86cbf7ed65a2fb50d13f47a30b12c367b8f37",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_JAPAN225_N.csv",
+      "manifest_sha256": "08820ddc9d50b8f399cf6c082de33b0873abb662863e916c33e6f49f79375fc1",
+      "records": 3000,
+      "max_timestamp_ns": 1788311100000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "source": "pilot_2ea404b643b34b7a88df290c8ced8f17",
+      "manifest_sha256": "09aa26c1356bf2219f251202ccaa2358fb4fb3fc019614d893172b4fcd44ce41",
+      "records": 83338,
+      "max_timestamp_ns": 1797632340000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_UK100-OTC.csv",
+      "manifest_sha256": "0bd5b922e8e5030d8142fdfb56fd17ebf71f9b84b03e192a0f5580cc8eba3a56",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_EURNZD-OTC.csv",
+      "manifest_sha256": "0df93304843daa91a3e481aaad419ef034c4a60c1eba35870a08f85ac8495107",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_JUPUSD-OTC.csv",
+      "manifest_sha256": "142a14bf5d2b2df27ad4aa1a6100b5866a8d8dde07fa0f340b5f51d5a9b3e7c9",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_USDDOP-OTC.csv",
+      "manifest_sha256": "179f6e19966e498f014ea44bc89f1dffed0ecddba5282c34f435660a20e89002",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_RONINUSD-OTC.csv",
+      "manifest_sha256": "1b4c334575a08ba48938dca903198da88049ee5e2399b90d56ba127d1f6e0270",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_USDIDR-OTC.csv",
+      "manifest_sha256": "1f7c139b0a3f0f5302d786c29b9a9ce4835aff498baa06b8fae13cc18e9aca8d",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_oos-EURUSD-OTC.csv",
+      "manifest_sha256": "1fbda94a110aefffe06f5c173980a460e335254c742d20a8fb148c27faaa979c",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_COFFEE-OTC.csv",
+      "manifest_sha256": "23a6ad3de000c321626bc93130466f5be0a33ad0a4af735352bb2b31ab2d34b2",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_USDPLN-OTC.csv",
+      "manifest_sha256": "27c99711353ecc4a44003104684263a9503c7f3bb2382a8926bae6d10b12d997",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_NZDCAD-OTC.csv",
+      "manifest_sha256": "2c91e5544b8d3dc91153a51e27fd9715b3123478317475077eb872ec2ccbffad",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_CHFJPY-OTC.csv",
+      "manifest_sha256": "2f987dca5986728d0e2c4e61b325619e9f49719a6f3663711a478dcae0a00d69",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_RENDERUSD-OTC.csv",
+      "manifest_sha256": "306c444a364be35af04e583ec20c4a60d1f37755bc68a3ef4dbb3cd3931725f7",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_GBPCHF-OTC.csv",
+      "manifest_sha256": "335dbc294d9c21671cc3bf706307e08e738183e7c04f435613c5054c9f91043f",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_cc024bbb62914649bc163477aea1eb34",
+      "manifest_sha256": "3f737020f763fb95cdb93b5a8bf128450204ab03c9e844353c705ed715fd94a4",
+      "records": 233533,
+      "max_timestamp_ns": 1797740700000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_USDZAR-OTC.csv",
+      "manifest_sha256": "40be50560ee3a8162c8a2b2c43305b0ca3e6709535a6abc1b94fe9216db68228",
+      "records": 3000,
+      "max_timestamp_ns": 1788310920000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_NIKE-OTC.csv",
+      "manifest_sha256": "4149183cf7d2461c49f911eebfe3e07991c630c51c51855de0a5e0d51cf5efe6",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_XRPUSD-OTC.csv",
+      "manifest_sha256": "45eb24a7a4dee68f6fb5d17e2693434d27af53e80d0c9ba6d54a16ffa4f8981a",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_PENGUUSD-OTC.csv",
+      "manifest_sha256": "4856e5a97ce78b354d37cc24a3926857785b53dd6018db35e782f2e129fb0984",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_1m_actual_20260918_raw-AUDUSD-OTC.csv",
+      "manifest_sha256": "4aa28cedb609688a64d75a00cfa4caded8cef8e4308eae0ba7cabad24e9742d7",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_FRANCE40_N.csv",
+      "manifest_sha256": "53d40ae4522843eed01ed6331ead679a0c94faaa4e9892cbba57e19ad0b146ed",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_INTEL-OTC.csv",
+      "manifest_sha256": "55fa32f0089d6f60f8b3feef9b52585181431027107db288a4aa5290c9c2eb43",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_EURCHF-OTC.csv",
+      "manifest_sha256": "62093a044e005e2c19956d77e6cad45d991e964bfa8127dbeac130228421e270",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_USDCLP-OTC.csv",
+      "manifest_sha256": "67b342171a72de7527a080263a94134fe8f0f5780ac37243961eaaf23dccd48b",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_XNGUSD-OTC.csv",
+      "manifest_sha256": "6a7e8aeb824ff059281217f6c6fe83f0d87723e7700bd5b271d5c352e38267ec",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_SNAP-OTC.csv",
+      "manifest_sha256": "6bbb3745a85dbd45c9477c8e8d23215746cb440336312487c12ddf41e540f53b",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_HONGKONG33_N.csv",
+      "manifest_sha256": "6d2a946c0418030e8e19f9a74e22adff247a7111e35c25663e654badb85dc4b3",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_COFFEE-OTC.csv",
+      "manifest_sha256": "6fb3ded812f92f1112db0c5c0f96cb79f5c60726b99b79c56238c953044966cc",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_USDTHB-OTC.csv",
+      "manifest_sha256": "70a8adaa0ee398389f8b4dab526bc56806837bb459ec30e122d407e9a85d389f",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_XPDUSD-OTC.csv",
+      "manifest_sha256": "7da9ae881810d050c397af1899929cd75ccda1be8d790ad90d63cfb28eeebc95",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_XPTUSD-OTC.csv",
+      "manifest_sha256": "7dd32b5a17f66aad4aff4f75893be5316c066b8b6b4580f82df4be6d852c9efa",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_USDTRY-OTC.csv",
+      "manifest_sha256": "82b857e057a43e3f05fc9b6780a0417bafb92b0780682a0f4a6cd84cfb7d5c35",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_SATSUSD-OTC.csv",
+      "manifest_sha256": "8637bcc436a7eacdbedcd5930c99b1770140794bc584dfc29fed60b2aaf3a3c4",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_USDSAR-OTC.csv",
+      "manifest_sha256": "88468696a2a22ce15f3dce41579e89832d0e11ceeb788e1a3261bb0ecc683817",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_EOSUSD-OTC.csv",
+      "manifest_sha256": "88cafa78d9aeb1b7f136ee7288aec7dc4031f5a425ba62599cd0ddbf81df8952",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_LUNA-OTC.csv",
+      "manifest_sha256": "892cbf6351338831abc8f9f3948bdb2ca632563e1da7a38bcbf5370a18cbb1d0",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_FETUSD-OTC.csv",
+      "manifest_sha256": "8f033cf17a8d5d23b31732f713934a2cdb7e85d425629d3d1ab8766bba4ca9a3",
+      "records": 3000,
+      "max_timestamp_ns": 1788310920000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_e587edc3aafd4fb38ca5d55b07630f1b",
+      "manifest_sha256": "920396ff1ca93a2de48e25da9fc764a56b9312cefbb4ed19e114a88c09f39c4f",
+      "records": 14615,
+      "max_timestamp_ns": 1797789060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_TAOUSD-OTC.csv",
+      "manifest_sha256": "9664b91f9d4693bec246509070414d23364a5ed2162d54d00b97ff0b9350a655",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_USDNOK-OTC.csv",
+      "manifest_sha256": "980a1904c5cf21606efd6869465f2b4c5eef375dc7c80b6fabd0c8feaccd7281",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_USDPLN-OTC.csv",
+      "manifest_sha256": "998ffb3fec07be269953ce7e244d6736a038ae8b3bb39dada32eb585b08537aa",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_XRPUSD-OTC.csv",
+      "manifest_sha256": "9b6007248c7b1ea8495204dafd41ffbbc59f7aedc54c1f0eb8db7ade1780e3fa",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_JPM-OTC.csv",
+      "manifest_sha256": "9b7eddfc5710514055793b83b556c1dd2aed1132470f485b8246fccbaba48f5a",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_LABUBUUSD-OTC.csv",
+      "manifest_sha256": "9ba2dd368c61087c0d8d07ff3f2379a99c4846e7499cb06f33e9a9ebbfd69692",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_USNDAQ100_N.csv",
+      "manifest_sha256": "a6eb633370d540f3f6ca3eff079342074c4e51c0351cb6da6998afc178b00dd0",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_EURAUD-OTC.csv",
+      "manifest_sha256": "a88ab0dcd9a0abf46fe5b7fb82ad2774c496fc6e24a776673079a7b19d8d9607",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_AUDJPY-OTC.csv",
+      "manifest_sha256": "a8b5946aa26be1c8f2bd41b0e9e8c189d77299336cc7b53604ef8abcba3884b3",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "selected-data_backtest_oos3_d6_raw-USDINR-OTC.csv",
+      "manifest_sha256": "af8f0bd771b4cd29f313de3a780a1bcc4459f438c58a142c635c97eb3edcb242",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_GERMANY30_N.csv",
+      "manifest_sha256": "b24befdf6e07eddf8a1e358c4550f34aaa348bdbdcad4b980b477e491fe8dd50",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_AUS200-OTC.csv",
+      "manifest_sha256": "b5f77ad0cb24af6c8830d67b745fcbde0432666860e1d9d3d76fe4b3cc1b7474",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_USNDAQ100-OTC.csv",
+      "manifest_sha256": "b9ec505dc2c6ecc5fd0f2c8c089b78fd227a235631c1c9799b3ce70bf64e7258",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_SATSUSD-OTC.csv",
+      "manifest_sha256": "bbd915403cc395d04233083c10c5405260ccead79ede3267a4906763f2150b2a",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_US30-OTC.csv",
+      "manifest_sha256": "bf98002e95fdeab0639bfe61be8442ca67827100fbd294d81d107e309acfdf98",
+      "records": 3000,
+      "max_timestamp_ns": 1788310920000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_SHIBUSD-OTC.csv",
+      "manifest_sha256": "bfe4f9962f8c671214e7e2cb1172eff58eaa98c778208057cbd032acde8e8aee",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_GS-OTC.csv",
+      "manifest_sha256": "c615f94d72f78f7ac1608bfb5bab7eb2c2489b7b70f3271a22e6e9bd417acb81",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_CANNABIS-OTC.csv",
+      "manifest_sha256": "cc8d0152dd7f52eebae31e7ec5e1f1f035bc68d630f75dc326f27d29019e2182",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_ATOMUSD-OTC.csv",
+      "manifest_sha256": "d098d0256615465116cbc75c0037b652ce92cfa1f3ae3ad86c6a5f33ca4eff75",
+      "records": 5000,
+      "max_timestamp_ns": 1789758780000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_USDCLP-OTC.csv",
+      "manifest_sha256": "d279daf365fd4db3b5200a6bbf2e4ef2e0d3b5c2aaf5c0bba0b0630a38367fe4",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_ARBUSD-OTC.csv",
+      "manifest_sha256": "d3b824d54b7d3885a3be2ae3e8337dc15d648758b0299053faf012c35119c691",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_SP500-OTC.csv",
+      "manifest_sha256": "d450bbb7e307bc6cb7c16db07a81c16a33992bff8b14cb13a92733ad524cc52c",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_EURGBP-OTC.csv",
+      "manifest_sha256": "d5c0eaab016819f65724888ca93dcfd9f8614eddfc6a4fb496601d1e63a93320",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_TAOUSD-OTC.csv",
+      "manifest_sha256": "d6ec980bea18f4c3648699c12fc970587ce7043485b6e9131b4b9d4557c5686b",
+      "records": 3000,
+      "max_timestamp_ns": 1788310920000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_HK33-OTC.csv",
+      "manifest_sha256": "db1f2509a785b517f965d346f31100abc241ab1376a5af6b9405504b54c44fd0",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_PENUSD-OTC.csv",
+      "manifest_sha256": "dcd57a50f3db8198af5403abd987102c44d4a4e52510d7b84bf6825653d9eb73",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_COTTON-OTC.csv",
+      "manifest_sha256": "e1eccfd18b532f0209d83f6419fd767c5b319256a682565a809d83b711cb19c2",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_JAPAN225_N.csv",
+      "manifest_sha256": "e2022886bb3620c592ebc51bdbd0a06f0a51a8ab9183d0f75bd2699ef3c666e0",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_FARTCOINUSD-OTC.csv",
+      "manifest_sha256": "e4378cc9bdd233a0ed7af8c8c2c68538059e9a66eca38bb30c1deb9ff9ee912a",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_CASINOS-OTC.csv",
+      "manifest_sha256": "e460ffe5c99a7770806f07026764c67683b9fefcacad4539d700130b30dd334f",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_1m_actual_20260918_raw.zip/data_backtest_1m_actual_20260918_raw/turbo_USDBDT-OTC.csv",
+      "manifest_sha256": "e73c38f49353df15ec831273512ea95d0818e119b3801c0bfb18350397a7b14d",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos_d55 (2).zip/data_backtest_oos_d55/turbo_TESLA-OTC.csv",
+      "manifest_sha256": "e79876cafda4abaea9ca4cdf71c912547399994faaa1233c7440961635355105",
+      "records": 3000,
+      "max_timestamp_ns": 1788310860000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_USDPHP-OTC.csv",
+      "manifest_sha256": "ea138d85d51947f8c79d1d32b100b47c0898dfd48dcc214b6fe5b76f530dd2cd",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos.zip/data_backtest_oos/turbo_EURCAD-OTC.csv",
+      "manifest_sha256": "f50bf066f3c77c18e6f9e9cdcb620538b4a3dc613dcb20169968105441cd5ffa",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_CANNABIS-OTC.csv",
+      "manifest_sha256": "f65a7b6e13e1a6f476568c2a9142262d2ab44b27f331585a654d8cf376deaa9a",
+      "records": 3000,
+      "max_timestamp_ns": 1788357000000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "source": "pilot_f15d0cc15b414e229917e3169e9c69d6",
+      "manifest_sha256": "f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c",
+      "records": 233416,
+      "max_timestamp_ns": 1797651120000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "source": "data_backtest_oos3_d6_raw.zip/data_backtest_oos3_d6_raw/turbo_DIA.csv",
+      "manifest_sha256": "fb38b096b4d14d98fbeefdfc7f52152d371533679cbbab1e21550829f70082a6",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    }
+  ],
+  "max_timestamp_ns": 1797789060000000000,
+  "limitations": [
+    "Known consumed source metadata only; incomplete capture suffix unresolved; not global inventory certification."
+  ]
+}
