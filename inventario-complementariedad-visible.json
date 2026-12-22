@@ -1215,11 +1215,20 @@
       "manifest_sha256": "fb38b096b4d14d98fbeefdfc7f52152d371533679cbbab1e21550829f70082a6",
       "records": 3000,
       "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "fc19be42d3686d66e94c9ddf891ee45ba52dbae48aba1a65cb0aaa09bd7fa7b8",
+      "records": 25243,
+      "max_timestamp_ns": 1797918660000000000,
+      "session": "pilot_e3127d8ce4844941bdc19947d8627697",
+      "source": "bootiq_cuarentena_recuperada_v1.zip/pilot_e3127d8ce4844941bdc19947d8627697"
     }
   ],
-  "max_timestamp_ns": 1797789060000000000,
+  "max_timestamp_ns": 1797918660000000000,
   "limitations": [
     "Known consumed source metadata only; incomplete capture suffix unresolved; not global inventory certification.",
-    "Additional historical repository M1 members verified by hash and parsed; 92 byte-distinct files, overlapping price intervals do not constitute independent observations."
+    "Additional historical repository M1 members verified by hash and parsed; 92 byte-distinct files, overlapping price intervals do not constitute independent observations.",
+    "Recovered 2026-12-22 sealed incomplete prefix consumed in diagnostic replay; unsealed suffix excluded. No independent evidence or global certification."
   ]
 }
