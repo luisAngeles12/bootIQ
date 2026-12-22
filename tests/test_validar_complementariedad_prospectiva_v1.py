@@ -5,7 +5,8 @@ import validar_complementariedad_prospectiva_v1 as v
 from tests.test_auditar_complementariedad_v1 import row,triple,MATCH,LOSS
 
 def inventory():
-    s=json.loads((v.ROOT/v.SEED).read_bytes())["sources"]
+    known=[x for name in (v.SEED,v.REPORTED) for x in json.loads((v.ROOT/name).read_bytes())["sources"]]
+    s=list({x["manifest_sha256"]:x for x in known}.values())
     return dict(status="AUDITED_SOURCE_INVENTORY",global_boundary_certified=True,review=[],
                 needs_review_count=0,authorizes_trades=False,authorizes_learning=False,
                 sources=[dict(x,max_timestamp_ns=max(x["max_timestamp_ns"],v.prior.MIN_KNOWN_BOUNDARY_NS)) for x in s],
@@ -38,6 +39,19 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"CONSUMED_SOURCES_MISSING"):v.create("2027-01-01",14,raw(i),now=0)
         i=inventory();i["sources"][0]["records"]+=1
         with self.assertRaisesRegex(ValueError,"KNOWN_SOURCE_METADATA_MISMATCH"):v.create("2027-01-01",14,raw(i),now=0)
+    def test_reported_local_sources_cannot_be_omitted_or_reduced(self):
+        i=inventory()
+        visible={x["manifest_sha256"] for x in json.loads((v.ROOT/v.SEED).read_bytes())["sources"]}
+        reported=json.loads((v.ROOT/v.REPORTED).read_bytes())["sources"]
+        source=next(x for x in reported if x["manifest_sha256"] not in visible)
+        h=source["manifest_sha256"]
+        i["sources"]=[x for x in i["sources"] if x["manifest_sha256"]!=h]
+        with self.assertRaisesRegex(ValueError,"CONSUMED_SOURCES_MISSING"):
+            v.create("2027-01-01",14,raw(i),now=0)
+        i=inventory(); item=next(x for x in i["sources"] if x["manifest_sha256"]==h)
+        item["max_timestamp_ns"]=source["max_timestamp_ns"]-1
+        with self.assertRaisesRegex(ValueError,"KNOWN_SOURCE_METADATA_MISMATCH"):
+            v.create("2027-01-01",14,raw(i),now=0)
     def test_unresolved_inventory_never_creates_plan(self):
         i=inventory();i["global_boundary_certified"]=False
         with self.assertRaisesRegex(ValueError,"NOT_CERTIFIED"):v.create("2027-01-01",14,raw(i),now=0)
