@@ -1,0 +1,553 @@
+{
+  "status": "QUARANTINE_COMPLETE_DIAGNOSTIC_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "confirmatory_evidence": false,
+  "global_boundary_certified": false,
+  "receipt": {
+    "authorizes_learning": false,
+    "authorizes_trades": false,
+    "confirmatory_evidence": false,
+    "ended_at": 1797972115,
+    "evaluation_sealed": true,
+    "global_boundary_certified": false,
+    "manifest_sha256": "80b7100a9ed9a76e20c1e2c9094f0c801079580a3a0f7a505782a92c64d70a2a",
+    "plan_sha256": "cdf5da69e0553608803a355c0e69b954b91f85d092067c2950bf18897bfa58ca",
+    "session": "pilot_b5b7ea38c65e4a5991f9e08be687f7f0",
+    "status": "QUARANTINED_DATA_ONLY",
+    "temporal_status": "KNOWN_BOUNDARY_AND_SLOT_CHECK_PASSED"
+  },
+  "source": {
+    "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+    "manifest_sha256": "80b7100a9ed9a76e20c1e2c9094f0c801079580a3a0f7a505782a92c64d70a2a",
+    "records": 233607,
+    "max_timestamp_ns": 1797972060000000000,
+    "session": "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+  },
+  "verified_plan_code_hashes": 54,
+  "market_event_span_ns": [
+    1797957608654831450,
+    1797972008374896319
+  ],
+  "coverage": {
+    "windows": 1075,
+    "receipt_CONTEXT_IDENTICAL": 1031,
+    "normalized_CONTEXT_IDENTICAL": 1075,
+    "evaluated": 1075,
+    "receipt_CONTEXT_INCOMPLETE": 44
+  },
+  "channel_counts": {
+    "timeSync": 14185,
+    "candles-generated": 219422
+  },
+  "minute_buckets_by_asset": {
+    "USDJPY-OTC": 241,
+    "USDINR-OTC": 241,
+    "EURUSD-OTC": 241,
+    "AUDUSD-OTC": 241,
+    "GBPUSD-OTC": 241
+  },
+  "result": {
+    "status": "DEVELOPMENT_COMPLEMENTARITY_ONLY",
+    "authorizes_trades": false,
+    "authorizes_learning": false,
+    "evaluation_sealed": true,
+    "independent": false,
+    "common_denominator": 1075,
+    "maximum_union_coverage": 0.026046511627906978,
+    "reversal": {
+      "outcomes": {
+        "candidates": 11,
+        "DIRECTIONAL_MATCH": 3,
+        "DIRECTIONAL_MISMATCH": 8,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 11,
+        "match_fraction": 0.2727272727272727,
+        "wilson_95_descriptive": [
+          0.09746059290024889,
+          0.5656453011761291
+        ]
+      },
+      "coverage": 0.010232558139534883,
+      "conservative_fraction": 0.2727272727272727,
+      "hypothetical_unit_pnl": {
+        "0.75": -5.75,
+        "0.83": -5.51
+      },
+      "complete_blocks": 0,
+      "blocks_at_least_12": 0,
+      "blocks": [
+        {
+          "index": 1,
+          "complete": false,
+          "first_minute": 1797959640,
+          "last_minute": 1797971640,
+          "sessions": [
+            "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+          ],
+          "candidates": 11,
+          "DIRECTIONAL_MATCH": 3,
+          "DIRECTIONAL_MISMATCH": 8,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "binary_count": 11,
+          "match_fraction": 0.2727272727272727,
+          "wilson_95_descriptive": [
+            0.09746059290024889,
+            0.5656453011761291
+          ]
+        }
+      ]
+    },
+    "acceleration_common_denominator": {
+      "outcomes": {
+        "candidates": 17,
+        "DIRECTIONAL_MATCH": 8,
+        "DIRECTIONAL_MISMATCH": 9,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 17,
+        "match_fraction": 0.47058823529411764,
+        "wilson_95_descriptive": [
+          0.26165106442409436,
+          0.6903676493999558
+        ]
+      },
+      "coverage": 0.01581395348837209,
+      "conservative_fraction": 0.47058823529411764,
+      "hypothetical_unit_pnl": {
+        "0.75": -3.0,
+        "0.83": -2.36
+      },
+      "complete_blocks": 0,
+      "blocks_at_least_12": 0,
+      "blocks": [
+        {
+          "index": 1,
+          "complete": false,
+          "first_minute": 1797959280,
+          "last_minute": 1797971340,
+          "sessions": [
+            "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+          ],
+          "candidates": 17,
+          "DIRECTIONAL_MATCH": 8,
+          "DIRECTIONAL_MISMATCH": 9,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "binary_count": 17,
+          "match_fraction": 0.47058823529411764,
+          "wilson_95_descriptive": [
+            0.26165106442409436,
+            0.6903676493999558
+          ]
+        }
+      ]
+    },
+    "union": {
+      "outcomes": {
+        "candidates": 26,
+        "DIRECTIONAL_MATCH": 10,
+        "DIRECTIONAL_MISMATCH": 16,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 26,
+        "match_fraction": 0.38461538461538464,
+        "wilson_95_descriptive": [
+          0.22428594435712798,
+          0.5746514991488447
+        ]
+      },
+      "coverage": 0.024186046511627906,
+      "conservative_fraction": 0.38461538461538464,
+      "hypothetical_unit_pnl": {
+        "0.75": -8.5,
+        "0.83": -7.7
+      },
+      "complete_blocks": 1,
+      "blocks_at_least_12": 0,
+      "blocks": [
+        {
+          "index": 1,
+          "complete": true,
+          "first_minute": 1797959280,
+          "last_minute": 1797968820,
+          "sessions": [
+            "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+          ],
+          "candidates": 20,
+          "DIRECTIONAL_MATCH": 8,
+          "DIRECTIONAL_MISMATCH": 12,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "binary_count": 20,
+          "match_fraction": 0.4,
+          "wilson_95_descriptive": [
+            0.21880653237281705,
+            0.6134184992377469
+          ]
+        },
+        {
+          "index": 2,
+          "complete": false,
+          "first_minute": 1797969480,
+          "last_minute": 1797971640,
+          "sessions": [
+            "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+          ],
+          "candidates": 6,
+          "DIRECTIONAL_MATCH": 2,
+          "DIRECTIONAL_MISMATCH": 4,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "binary_count": 6,
+          "match_fraction": 0.3333333333333333,
+          "wilson_95_descriptive": [
+            0.09677141110578041,
+            0.700006684861608
+          ]
+        }
+      ]
+    },
+    "by_session": {
+      "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+        "manifest_sha256": "80b7100a9ed9a76e20c1e2c9094f0c801079580a3a0f7a505782a92c64d70a2a",
+        "all_windows": 1075,
+        "receipt_windows": 1031,
+        "reversal": {
+          "outcomes": {
+            "candidates": 11,
+            "DIRECTIONAL_MATCH": 3,
+            "DIRECTIONAL_MISMATCH": 8,
+            "FLAT": 0,
+            "UNVERIFIED": 0,
+            "binary_count": 11,
+            "match_fraction": 0.2727272727272727,
+            "wilson_95_descriptive": [
+              0.09746059290024889,
+              0.5656453011761291
+            ]
+          },
+          "coverage": 0.010232558139534883,
+          "conservative_fraction": 0.2727272727272727,
+          "hypothetical_unit_pnl": {
+            "0.75": -5.75,
+            "0.83": -5.51
+          },
+          "complete_blocks": 0,
+          "blocks_at_least_12": 0,
+          "blocks": [
+            {
+              "index": 1,
+              "complete": false,
+              "first_minute": 1797959640,
+              "last_minute": 1797971640,
+              "sessions": [
+                "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+              ],
+              "candidates": 11,
+              "DIRECTIONAL_MATCH": 3,
+              "DIRECTIONAL_MISMATCH": 8,
+              "FLAT": 0,
+              "UNVERIFIED": 0,
+              "binary_count": 11,
+              "match_fraction": 0.2727272727272727,
+              "wilson_95_descriptive": [
+                0.09746059290024889,
+                0.5656453011761291
+              ]
+            }
+          ]
+        },
+        "acceleration": {
+          "outcomes": {
+            "candidates": 17,
+            "DIRECTIONAL_MATCH": 8,
+            "DIRECTIONAL_MISMATCH": 9,
+            "FLAT": 0,
+            "UNVERIFIED": 0,
+            "binary_count": 17,
+            "match_fraction": 0.47058823529411764,
+            "wilson_95_descriptive": [
+              0.26165106442409436,
+              0.6903676493999558
+            ]
+          },
+          "coverage": 0.016488845780795344,
+          "conservative_fraction": 0.47058823529411764,
+          "hypothetical_unit_pnl": {
+            "0.75": -3.0,
+            "0.83": -2.36
+          },
+          "complete_blocks": 0,
+          "blocks_at_least_12": 0,
+          "blocks": [
+            {
+              "index": 1,
+              "complete": false,
+              "first_minute": 1797959280,
+              "last_minute": 1797971340,
+              "sessions": [
+                "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+              ],
+              "candidates": 17,
+              "DIRECTIONAL_MATCH": 8,
+              "DIRECTIONAL_MISMATCH": 9,
+              "FLAT": 0,
+              "UNVERIFIED": 0,
+              "binary_count": 17,
+              "match_fraction": 0.47058823529411764,
+              "wilson_95_descriptive": [
+                0.26165106442409436,
+                0.6903676493999558
+              ]
+            }
+          ]
+        },
+        "union": {
+          "outcomes": {
+            "candidates": 26,
+            "DIRECTIONAL_MATCH": 10,
+            "DIRECTIONAL_MISMATCH": 16,
+            "FLAT": 0,
+            "UNVERIFIED": 0,
+            "binary_count": 26,
+            "match_fraction": 0.38461538461538464,
+            "wilson_95_descriptive": [
+              0.22428594435712798,
+              0.5746514991488447
+            ]
+          },
+          "coverage": 0.024186046511627906,
+          "conservative_fraction": 0.38461538461538464,
+          "hypothetical_unit_pnl": {
+            "0.75": -8.5,
+            "0.83": -7.7
+          },
+          "complete_blocks": 1,
+          "blocks_at_least_12": 0,
+          "blocks": [
+            {
+              "index": 1,
+              "complete": true,
+              "first_minute": 1797959280,
+              "last_minute": 1797968820,
+              "sessions": [
+                "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+              ],
+              "candidates": 20,
+              "DIRECTIONAL_MATCH": 8,
+              "DIRECTIONAL_MISMATCH": 12,
+              "FLAT": 0,
+              "UNVERIFIED": 0,
+              "binary_count": 20,
+              "match_fraction": 0.4,
+              "wilson_95_descriptive": [
+                0.21880653237281705,
+                0.6134184992377469
+              ]
+            },
+            {
+              "index": 2,
+              "complete": false,
+              "first_minute": 1797969480,
+              "last_minute": 1797971640,
+              "sessions": [
+                "pilot_b5b7ea38c65e4a5991f9e08be687f7f0"
+              ],
+              "candidates": 6,
+              "DIRECTIONAL_MATCH": 2,
+              "DIRECTIONAL_MISMATCH": 4,
+              "FLAT": 0,
+              "UNVERIFIED": 0,
+              "binary_count": 6,
+              "match_fraction": 0.3333333333333333,
+              "wilson_95_descriptive": [
+                0.09677141110578041,
+                0.700006684861608
+              ]
+            }
+          ]
+        },
+        "excluded": {
+          "different_asset_minutes": 1
+        },
+        "shared": {
+          "simultaneous_minutes": 1
+        }
+      }
+    },
+    "limitations": [
+      "Candidates discovered on earlier sessions; this is a new quarantined capture but not a confirmatory trial.",
+      "Common denominator is the full evaluated 24-bar normalization universe; acceleration uses stricter receipt readiness.",
+      "Labels are observed directional outcomes, not execution or broker payout.",
+      "Flat and unverified are counted as losses in hypothetical unit PnL. No operational authorization."
+    ]
+  },
+  "approach": {
+    "APPROACH_ACCEL_CONTINUATION": {
+      "outcomes": {
+        "candidates": 19,
+        "DIRECTIONAL_MATCH": 9,
+        "DIRECTIONAL_MISMATCH": 10,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 19,
+        "match_fraction": 0.47368421052631576,
+        "wilson_95_descriptive": [
+          0.2732980516117956,
+          0.6829219075488682
+        ]
+      },
+      "unique_minute": {
+        "candidates": 17,
+        "DIRECTIONAL_MATCH": 8,
+        "DIRECTIONAL_MISMATCH": 9,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 17,
+        "match_fraction": 0.47058823529411764,
+        "wilson_95_descriptive": [
+          0.26165106442409436,
+          0.6903676493999558
+        ]
+      },
+      "coverage": 0.016488845780795344,
+      "collision_candidates": 2,
+      "complete_blocks": 0,
+      "blocks_at_least_12": 0,
+      "longest_passing_streak": 0,
+      "trailing_partial": 1
+    },
+    "APPROACH_DECEL_REVERSAL": {
+      "outcomes": {
+        "candidates": 17,
+        "DIRECTIONAL_MATCH": 6,
+        "DIRECTIONAL_MISMATCH": 11,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 17,
+        "match_fraction": 0.35294117647058826,
+        "wilson_95_descriptive": [
+          0.17309720397243744,
+          0.5869963651478132
+        ]
+      },
+      "unique_minute": {
+        "candidates": 17,
+        "DIRECTIONAL_MATCH": 6,
+        "DIRECTIONAL_MISMATCH": 11,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "binary_count": 17,
+        "match_fraction": 0.35294117647058826,
+        "wilson_95_descriptive": [
+          0.17309720397243744,
+          0.5869963651478132
+        ]
+      },
+      "coverage": 0.016488845780795344,
+      "collision_candidates": 0,
+      "complete_blocks": 0,
+      "blocks_at_least_12": 0,
+      "longest_passing_streak": 0,
+      "trailing_partial": 1
+    }
+  },
+  "by_asset": {
+    "AUDUSD-OTC": {
+      "candidates": 6,
+      "DIRECTIONAL_MATCH": 2,
+      "DIRECTIONAL_MISMATCH": 4,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 6,
+      "match_fraction": 0.3333333333333333,
+      "wilson_95_descriptive": [
+        0.09677141110578041,
+        0.700006684861608
+      ]
+    },
+    "EURUSD-OTC": {
+      "candidates": 2,
+      "DIRECTIONAL_MATCH": 0,
+      "DIRECTIONAL_MISMATCH": 2,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 2,
+      "match_fraction": 0.0,
+      "wilson_95_descriptive": [
+        0.0,
+        0.6576197724933469
+      ]
+    },
+    "GBPUSD-OTC": {
+      "candidates": 4,
+      "DIRECTIONAL_MATCH": 4,
+      "DIRECTIONAL_MISMATCH": 0,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 4,
+      "match_fraction": 1.0,
+      "wilson_95_descriptive": [
+        0.5101091635454027,
+        1.0
+      ]
+    },
+    "USDINR-OTC": {
+      "candidates": 7,
+      "DIRECTIONAL_MATCH": 0,
+      "DIRECTIONAL_MISMATCH": 7,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 7,
+      "match_fraction": 0.0,
+      "wilson_95_descriptive": [
+        5.551115123125783e-17,
+        0.35433043506668743
+      ]
+    },
+    "USDJPY-OTC": {
+      "candidates": 7,
+      "DIRECTIONAL_MATCH": 4,
+      "DIRECTIONAL_MISMATCH": 3,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 7,
+      "match_fraction": 0.5714285714285714,
+      "wilson_95_descriptive": [
+        0.2504583645276572,
+        0.8417801447485302
+      ]
+    }
+  },
+  "by_direction": {
+    "call": {
+      "candidates": 14,
+      "DIRECTIONAL_MATCH": 6,
+      "DIRECTIONAL_MISMATCH": 8,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 14,
+      "match_fraction": 0.42857142857142855,
+      "wilson_95_descriptive": [
+        0.21380798904474121,
+        0.6740935542034926
+      ]
+    },
+    "put": {
+      "candidates": 12,
+      "DIRECTIONAL_MATCH": 4,
+      "DIRECTIONAL_MISMATCH": 8,
+      "FLAT": 0,
+      "UNVERIFIED": 0,
+      "binary_count": 12,
+      "match_fraction": 0.3333333333333333,
+      "wilson_95_descriptive": [
+        0.13812009109121315,
+        0.6093779111272004
+      ]
+    }
+  }
+}
