@@ -22,7 +22,7 @@ SEED="inventario-complementariedad-visible.json"
 REPORTED="inventario-complementariedad-reportado.json"
 EXTRA_FILES=("validar_complementariedad_prospectiva_v1.py",
              "auditar_complementariedad_v1.py","auditar_aproximacion_nivel_v1.py",
-             "contrastar_archivos_m1.py",SEED,REPORTED)
+             "contrastar_archivos_m1.py","calidad_temporal_intravela_v2.py",SEED,REPORTED)
 PROTOCOL="COMPLEMENTARIEDAD_PROSPECTIVA_V1"
 CRITERIA=dict(min_binary=prior.MIN_OUTCOMES,min_active_days=prior.MIN_ACTIVE_DAYS,
               min_coverage=prior.MIN_COVERAGE,min_rate=.6,min_complete_blocks=3,
