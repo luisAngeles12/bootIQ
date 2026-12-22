@@ -44,6 +44,46 @@ def inspect(root):
     return raw,plan,state
 
 
+def interruption_summary(root):
+    """Allowlisted failure metadata only; never export logs, balances or frames."""
+    result=dict(diagnostic_status='REVIEW_REQUIRED')
+    try:
+        sup=unique_dir(root/'capture',r'supervisor_[0-9a-f]{32}')
+        attempt=unique_dir(sup,r'attempt_[0-9]{2}')
+        pilot=unique_dir(attempt,r'pilot_[0-9a-f]{32}')
+        if (sup/'supervisor.json').exists():
+            _,report=read(sup/'supervisor.json')
+            attempts=report.get('attempts',[])
+            if len(attempts)==1:
+                rc=attempts[0].get('returncode')
+                if type(rc) is int:result['returncode']=rc
+        audit=attempt/(pilot.name+'_audit.json')
+        failure=attempt/(pilot.name+'_failure.json')
+        result.update(audit_present=audit.exists(),failure_present=failure.exists())
+        if audit.exists():
+            _,a=read(audit)
+            if a.get('session')!=pilot.name:raise ValueError('AUDIT_SESSION_MISMATCH')
+            if a.get('status') in ('PILOT_FAILED','PILOT_ACCEPTED','PILOT_REJECTED','PILOT_PENDING'):result['pilot_status']=a['status']
+            if a.get('error_type') in ('RuntimeError','ValueError','OSError','PermissionError','KeyboardInterrupt','DiskLimit','TimeoutError','ConnectionError'):
+                result['pilot_error_type']=a['error_type']
+        if failure.exists():
+            _,f=read(failure)
+            if f.get('session')!=pilot.name or f.get('status')!='CAPTURE_INTERRUPTED':raise ValueError('FAILURE_SESSION_MISMATCH')
+            reason=f.get('reason')
+            known={'SESSION_LOST','SESSION_LOST_IDENTITY','PRACTICE_MODE_LOST','CAPTURE_PROCESS_GAP','INVALID_FRAME_TYPE',
+                   'OVERSIZE_FRAME_LIMIT','OVERSIZE_FRAME_BACKLOG','QUEUE_FULL','OVERSIZE_FRAME_MALFORMED','OVERSIZE_FRAME_NOT_CATALOG',
+                   'INVALID_OR_OVERSIZE_FRAME','DRAIN_TIMEOUT','FINALIZATION_FAILED','UNSUBSCRIBE_FAILED','SESSION_DISK_BUDGET','DISK_FREE_RESERVE'}
+            known|={prefix+x for prefix in ('CONSUMER_','CAPTURE_') for x in ('RuntimeError','ValueError','OSError','PermissionError','KeyboardInterrupt','DiskLimit','TimeoutError','ConnectionError','TypeError','KeyError')}
+            result['failure_reason']=reason if isinstance(reason,str) and reason in known else 'UNRECOGNIZED_REASON'
+            for k in ('accepted','ignored','written','highwater'):
+                if type(f.get(k)) is int and f[k]>=0:result[k]=f[k]
+            if type(f.get('consumer_alive')) is bool:result['consumer_alive']=f['consumer_alive']
+            result['diagnostic_status']='FAILURE_METADATA_AVAILABLE'
+        else:result['diagnostic_status']='NO_FAILURE_SIDECAR'
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):pass
+    return result
+
+
 def recover(root,*,clock=time.time):
     root=Path(root).absolute();ordinary(root,True)
     if (root/q.ARCHIVE).exists():return q.existing_archive(root)
@@ -51,7 +91,7 @@ def recover(root,*,clock=time.time):
     if dest.exists():
         ordinary(dest)
         return dict(status='RECOVERY_ARCHIVE_ALREADY_PRESENT',**q.FLAGS,archive=ARCHIVE,
-                    note='Previously exported; independent re-verification required.')
+                    note='Previously exported; independent re-verification required.',interruption=interruption_summary(root))
     raw_plan,plan,state=inspect(root)
     sup=unique_dir(root/'capture',r'supervisor_[0-9a-f]{32}')
     attempt=unique_dir(sup,r'attempt_[0-9]{2}')
@@ -96,7 +136,7 @@ def recover(root,*,clock=time.time):
     with zipfile.ZipFile(tmp) as z:
         if z.testzip() is not None:raise ValueError('RECOVERY_CRC_FAILED')
     tmp.rename(dest)
-    return dict(evidence,archive=ARCHIVE)
+    return dict(evidence,archive=ARCHIVE,interruption=interruption_summary(root))
 
 
 def main():
