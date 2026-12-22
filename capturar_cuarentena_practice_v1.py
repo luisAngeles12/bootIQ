@@ -21,6 +21,7 @@ import validar_complementariedad_prospectiva_v1 as union
 
 ROOT=Path(__file__).resolve().parent
 NAME='data_intravela_cuarentena_v1'
+NEXT_NAME='data_intravela_cuarentena_v2'
 ARCHIVE='bootiq_cuarentena_practice_v1.zip'
 FLAGS=dict(authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,
            global_boundary_certified=False,confirmatory_evidence=False)
@@ -37,7 +38,7 @@ def create(now):
                 slot=dict(day=datetime.fromtimestamp(start,timezone.utc).date().isoformat(),
                           start=start,end=start+prior.SLOT_HOURS*3600),
                 prior_manifest_sha256=hashes,prior_max_timestamp_ns=boundary,
-                code_sha256=prior.code_hashes()|union.extra_hashes()|{Path(__file__).name:prior.digest(Path(__file__).read_bytes())})
+                code_sha256=prior.code_hashes()|union.extra_hashes()|{n:prior.digest((ROOT/n).read_bytes()) for n in (Path(__file__).name,'monitor_intravela_v2.py','recopilar_velas_prospectivas.py','descargar_velas_backtest_practice.py')})
 
 
 def verify_frozen(plan,path,sha):
@@ -150,7 +151,10 @@ def capture_once(root,*,clock=time.time,runner=subprocess.run,admit=accepted_cap
         verify_frozen(plan,path,sha)
         if clock()>plan['slot']['start']+prior.START_GRACE_SECONDS:raise ValueError('START_WINDOW_MISSED')
         dest=root/'capture';dest.mkdir()
-        proc=runner(command(dest),timeout=prior.CAPTURE_TIMEOUT+60,check=False)
+        # The child must not block on an interactive console during capture.
+        # This local log is never included in exported market data.
+        with (root/'supervisor.log').open('xb') as log:
+            proc=runner(command(dest),stdout=log,stderr=subprocess.STDOUT,timeout=prior.CAPTURE_TIMEOUT+60,check=False)
         if proc.returncode!=0:raise RuntimeError('SUPERVISOR_EXIT_NONZERO')
         pilot,digest=admit(dest)
         verify_frozen(plan,path,sha)
@@ -175,18 +179,23 @@ def capture_once(root,*,clock=time.time,runner=subprocess.run,admit=accepted_cap
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--run',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--run',action='store_true');p.add_argument('--next',action='store_true',help='New fixed diagnostic directory, never overwrite the original');a=p.parse_args()
     if not a.run:p.error('Explicit --run required (PRACTICE quotes only).')
     from config import MODO_CUENTA
     if MODO_CUENTA!='PRACTICE':raise RuntimeError('PRACTICE_REQUIRED')
+    name=NEXT_NAME if a.next else NAME
+    if a.next:
+        previous=ROOT/NAME/'bootiq_cuarentena_recuperada_v1.zip'
+        if not previous.is_file() or is_link(previous):raise RuntimeError('PRIOR_RECOVERY_REQUIRED')
     print('PRACTICE: solo captura de datos (4 horas). No operaciones. No reiniciar si falla.',flush=True)
+    print('Progreso guardado en:',Path(name)/'supervisor.log',flush=True)
     with CaptureLock(DEFAULT_LOCK.with_name('.intravela_v2.schedule.lock')):
-        result=capture_once(ROOT/NAME)
+        result=capture_once(ROOT/name)
     print(json.dumps(result,indent=2,allow_nan=False))
     if result['status']!='QUARANTINED_DATA_ONLY':
         if result['status'] in ('EXISTING_CAPTURE_REVIEW_REQUIRED','UNSAFE_EXISTING_CAPTURE_PATH'):
             print('Carpeta anterior conservada. No se inicio otra captura. Comparte el estado mostrado.')
         raise SystemExit(1)
-    print('Archivo para compartir:',Path(NAME)/result['archive'])
+    print('Archivo para compartir:',Path(name)/result['archive'])
 
 if __name__=='__main__':main()
