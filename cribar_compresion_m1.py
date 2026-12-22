@@ -33,10 +33,10 @@ def proxy_label(target,direction):
     if target["close"]==target["open"]: return "FLAT"
     return "DIRECTIONAL_MATCH" if (target["close"]>target["open"])==(direction=="call") else "DIRECTIONAL_MISMATCH"
 
-def screen(bars,asset,*,families=False,volatility=False,impulse=False):
+def screen(bars,asset,*,families=False,volatility=False,impulse=False, research_scope=ASSETS):
     volatility = volatility or impulse
     families = families or volatility
-    if asset not in ASSETS: raise ValueError("INVALID_ASSET")
+    if asset not in research_scope: raise ValueError("INVALID_ASSET")
     for b in bars: validate_bar(b)
     if any(a["from"]>=b["from"] for a,b in zip(bars,bars[1:])):
         raise ValueError("DUPLICATE_OR_UNSORTED_M1")
