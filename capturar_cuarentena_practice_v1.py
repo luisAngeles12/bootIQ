@@ -6,6 +6,7 @@ pending. An accepted capture is quarantined even if temporal checks pass.
 import argparse
 import json
 import re
+import stat
 import subprocess
 import time
 import zipfile
@@ -72,10 +73,76 @@ def export(root,pilot,sha,plan,receipt):
     return dest
 
 
+def is_link(path):
+    st=path.lstat()
+    return path.is_symlink() or bool(getattr(st,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',1024))
+
+
+def existing_archive(root):
+    """Check the sealed export envelope without replaying outcomes or rewriting it."""
+    archive=root/ARCHIVE
+    if is_link(archive) or not archive.is_file() or archive.stat().st_size>160*1024*1024:
+        raise ValueError('UNSAFE_EXISTING_ARCHIVE')
+    with zipfile.ZipFile(archive) as z:
+        infos=z.infolist(); names={i.filename for i in infos}
+        if (len(names)!=len(infos) or len(infos)>1027 or sum(i.file_size for i in infos)>160*1024*1024
+                or any(i.compress_type!=zipfile.ZIP_STORED or i.flag_bits&1 for i in infos)):
+            raise ValueError('INVALID_ARCHIVE_LAYOUT')
+        for name in ('plan.json','receipt.json'):
+            if z.getinfo(name).file_size>1024*1024:raise ValueError('OVERSIZE_ARCHIVE_METADATA')
+        raw=z.read('plan.json'); plan=json.loads(raw); receipt=json.loads(z.read('receipt.json'))
+        session=receipt['session']
+        if (not re.fullmatch(r'pilot_[0-9a-f]{32}',session) or plan.get('protocol')!='EXPLORATORY_QUARANTINE_V1'
+                or receipt.get('status')!='QUARANTINED_DATA_ONLY'
+                or any(plan.get(k) is not v or receipt.get(k) is not v for k,v in FLAGS.items())
+                or prior.digest(raw)!=receipt['plan_sha256']):
+            raise ValueError('INVALID_ARCHIVE_RECEIPT')
+        manifest=session+'/manifest.json'
+        if z.getinfo(manifest).file_size>1024*1024:raise ValueError('OVERSIZE_MANIFEST')
+        raw_manifest=z.read(manifest); m=json.loads(raw_manifest)
+        if (prior.digest(raw_manifest)!=receipt['manifest_sha256'] or m['session']!=session
+                or m.get('capture_state')!='COMPLETE'):raise ValueError('MANIFEST_MISMATCH')
+        segments=[s['file'] for s in m['segments']]
+        if (not segments or len(set(segments))!=len(segments)
+                or any(not re.fullmatch(r'segment_[0-9]{6}\.jsonl(?:\.gz)?',s) for s in segments)
+                or names!={'plan.json','receipt.json',manifest,*(session+'/'+s for s in segments)}
+                or z.testzip() is not None):raise ValueError('INVALID_ARCHIVE_CONTENT')
+    return dict(status='QUARANTINED_DATA_ONLY',**FLAGS,archive=ARCHIVE,session=session,
+                plan_sha256=receipt['plan_sha256'],manifest_sha256=receipt['manifest_sha256'],
+                temporal_status=receipt.get('temporal_status'),existing_archive=True,
+                archive_envelope_verified=True)
+
+
+def inspect_existing(root):
+    """Never erase or relaunch a nonempty directory. Return actionable metadata only."""
+    result=dict(status='EXISTING_CAPTURE_REVIEW_REQUIRED',**FLAGS,
+                has_plan=(root/'plan.json').is_file(),has_capture=(root/'capture').exists(),
+                has_archive=(root/ARCHIVE).exists(),has_partial_archive=(root/ARCHIVE).with_suffix('.zip.part').exists())
+    state=root/'state.json'
+    if state.exists():
+        try:
+            if is_link(state) or state.stat().st_size>64*1024:raise ValueError('UNSAFE_STATE')
+            status=json.loads(state.read_bytes()).get('status')
+            result['existing_state']=status if status in ('RUNNING','FAILED','INTERRUPTED','QUARANTINED_DATA_ONLY') else 'UNKNOWN'
+        except (OSError,ValueError,AttributeError):result['existing_state']='UNREADABLE'
+    if result['has_archive']:
+        try:return existing_archive(root)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError,zipfile.BadZipFile):
+            result['archive_envelope_verified']=False
+    return result
+
+
 def capture_once(root,*,clock=time.time,runner=subprocess.run,admit=accepted_capture,check=prior.preflight,bundle=export):
-    root=Path(root).resolve(); plan=create(clock())
-    # A second invocation must never silently replace or retry an attempt.
-    root.mkdir(parents=False,exist_ok=False)
+    root=Path(root).absolute()
+    # Only a truly empty ordinary folder may be initialized. Never retry a
+    # prior attempt or delete, rename or overwrite its artifacts.
+    if root.exists() or root.is_symlink():
+        if is_link(root) or not root.is_dir():
+            return dict(status='UNSAFE_EXISTING_CAPTURE_PATH',**FLAGS)
+        if any(root.iterdir()):return inspect_existing(root)
+    else:
+        root.mkdir(parents=False,exist_ok=False)
+    root=root.resolve(); plan=create(clock())
     path=root/'plan.json';atomic_json(path,plan);sha=prior.digest(path.read_bytes())
     state=dict(status='RUNNING',**FLAGS,plan_sha256=sha,started_at=int(clock()))
     state_path=root/'state.json';atomic_json(state_path,state)
@@ -116,7 +183,10 @@ def main():
     with CaptureLock(DEFAULT_LOCK.with_name('.intravela_v2.schedule.lock')):
         result=capture_once(ROOT/NAME)
     print(json.dumps(result,indent=2,allow_nan=False))
-    if result['status']!='QUARANTINED_DATA_ONLY':raise SystemExit(1)
+    if result['status']!='QUARANTINED_DATA_ONLY':
+        if result['status'] in ('EXISTING_CAPTURE_REVIEW_REQUIRED','UNSAFE_EXISTING_CAPTURE_PATH'):
+            print('Carpeta anterior conservada. No se inicio otra captura. Comparte el estado mostrado.')
+        raise SystemExit(1)
     print('Archivo para compartir:',Path(NAME)/result['archive'])
 
 if __name__=='__main__':main()
