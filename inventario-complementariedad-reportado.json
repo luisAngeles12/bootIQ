@@ -1,0 +1,573 @@
+{
+  "status": "KNOWN_LOCAL_INVENTORY_REPORTED_NOT_REVERIFIED",
+  "global_boundary_certified": false,
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "source_report_sha256": "92dfc77223871e4b702ac40d94f008cb875e24872d224feb1735a159d1e8d8ac",
+  "prior_review_count": 181,
+  "max_timestamp_ns": 1797792900000000000,
+  "sources": [
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "06cb0d5da022d8181758a873b56f03cf89bf968a6c414fe69f1968618020715e",
+      "records": 12759,
+      "max_timestamp_ns": 1796934540000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "094517acfd9695146e774ff5379523c77955c262798a4d4f776746296b860c92",
+      "records": 2002,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "09aa26c1356bf2219f251202ccaa2358fb4fb3fc019614d893172b4fcd44ce41",
+      "records": 83338,
+      "max_timestamp_ns": 1797632340000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "0aa5150c84117d840e5c5a7e5711700f722ed0c6f03ff0dbe863bedf00d5c361",
+      "records": 1997,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "0d9c85ba74edd9e5c938944ffe60e9141f715bae504f74288fc5f6366ed2d0a2",
+      "records": 1997,
+      "max_timestamp_ns": 1796474940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "0e3eb53831cf275a4a663e8b73080914430fba53b792c48dab3e4d95bafdc276",
+      "records": 58092,
+      "max_timestamp_ns": 1797279720000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "11c7e30841acd93dcc645c9bdb25c2464648e6126f3ccbef93c54f61072d59b6",
+      "records": 12662,
+      "max_timestamp_ns": 1797011940000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "12f4ef772a928fcceb688dcc1af48038c1787293f19e749aa74cd888d3f679cd",
+      "records": 933,
+      "max_timestamp_ns": 1796266980000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "15c50fb9b73029196ec1a44053bde4da27bdd52c3040bf4a9158937a4510152a",
+      "records": 58636,
+      "max_timestamp_ns": 1797192540000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "1896bf67254435bbb19439fcf5951cfa23a034b5418f1601c234fe97ba0bc4da",
+      "records": 12624,
+      "max_timestamp_ns": 1797011040000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "1d79ba2c3f43c3983a991ddedcad689bf1dd422884090f3ae4669c64151e4ee8",
+      "records": 14602,
+      "max_timestamp_ns": 1797179400000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "1d99671f1917eb80f014263ef84d8806d4cfed7f3ddc2815c897195e5551847a",
+      "records": 12697,
+      "max_timestamp_ns": 1797049740000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "1e4d6d3fee9fa773f2a879c540fa5b6ce7596b0e5e6a5d9502dca448cef03271",
+      "records": 12396,
+      "max_timestamp_ns": 1797012840000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "1e8bcee75bfe684f9e0be22e6a46033dc08d86fcb1992a4210ca38e37862e564",
+      "records": 12710,
+      "max_timestamp_ns": 1797109140000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "manifest_sha256": "1fbda94a110aefffe06f5c173980a460e335254c742d20a8fb148c27faaa979c",
+      "records": 3000,
+      "max_timestamp_ns": 1786906560000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "21b2fed91860758254929114122b02d851028249cbc8ba029dd4aa923a507af1",
+      "records": 10000,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "2872004e369e92d0868d2e7afaba40c317b13173baf47b8ca449f253c7424a59",
+      "records": 4218,
+      "max_timestamp_ns": 1796848620000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "2877231afcf3e56e09fafbb9af30812e6ca59b0346f5d34862e5b11ee01fc95e",
+      "records": 4894,
+      "max_timestamp_ns": 1796924341505797000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "2b64845b85a8117987b82be87cf5c2d1e2b98b431387a56e919666221ed7640e",
+      "records": 58472,
+      "max_timestamp_ns": 1797456960000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "2cd7c7253135f66f2c8d06d0bfb76f818fff1d92f087d3f34c3caae2ea921ec6",
+      "records": 1997,
+      "max_timestamp_ns": 1796474940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "3144a51cc54156eacc13cc26bcb443e25deb0feec83eff396ae422e862275952",
+      "records": 58023,
+      "max_timestamp_ns": 1797448440000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "3a061f4bf960efde3c7d034d631e803393799cdc9fcd5546eac077459624fc58",
+      "records": 58174,
+      "max_timestamp_ns": 1797359580000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "3a9ce6930553cc9e6bc8e40899703d78bec229de8962e49a9de2f8f1da3a4464",
+      "records": 1997,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "3f737020f763fb95cdb93b5a8bf128450204ab03c9e844353c705ed715fd94a4",
+      "records": 233533,
+      "max_timestamp_ns": 1797740700000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "4245bb4ce3cfdddf93706130ee5bde2e094b2e89264dbb1d190570c52030b56c",
+      "records": 3600,
+      "max_timestamp_ns": 1793387143000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "manifest_sha256": "4aa28cedb609688a64d75a00cfa4caded8cef8e4308eae0ba7cabad24e9742d7",
+      "records": 5000,
+      "max_timestamp_ns": 1789758720000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "4f89cb979a71f581a6cacb44aba91e0a879a605f1d8bc1103955bb70f6730256",
+      "records": 7898,
+      "max_timestamp_ns": 1797273279577247800
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "51abcc05e6d17aacf95282c3d0b2379ea54e3116e260cfa26e2c51245431e1af",
+      "records": 10000,
+      "max_timestamp_ns": 1796595120000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "5558bddd280e462edd3f6a77ee4ef63aef9a6be0b6cf6742c6ed0b200b48c826",
+      "records": 14656,
+      "max_timestamp_ns": 1796837520000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "5a4ec3d277d892beaf71da20658077703aaaad28914ec6c30c1a2c9f8c7be10d",
+      "records": 6393,
+      "max_timestamp_ns": 1797052020000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "5e1bf4d848e1f064acafea03d8af8eb22b76e8afb1f1cdedf531b8c5a551e5e1",
+      "records": 5232,
+      "max_timestamp_ns": 1797792900000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "5fe3850b0f6072f89a1df8f7f386592b1cbf8f49b9e0dc555e0fa8e365b3bd72",
+      "records": 12661,
+      "max_timestamp_ns": 1797020940000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "6c32babc863267e0e9cf52822e1f11a49569e7b814f555b8df79130c34408fa5",
+      "records": 6000,
+      "max_timestamp_ns": 1796354820000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "6d32614702ac406a284dc95675a5f5f162e0af832948dc07f7ee8fc842b6b35d",
+      "records": 4792,
+      "max_timestamp_ns": 1796834400000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "6e51a20efe2ea968a33a0e300b1f2956b494d2bb160ab35835a14d3d9ac3dccd",
+      "records": 999,
+      "max_timestamp_ns": 1796525940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "6f57ad1a3411e441e4c515bf57c2afbb48ba2eeed9431b2b96b695caf6417c6c",
+      "records": 58314,
+      "max_timestamp_ns": 1797479820000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "7078bf2f9101ff22d4b1786bf62246b16d67f69dab2f31c66a5df00e22810f59",
+      "records": 7740,
+      "max_timestamp_ns": 1797099840000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "72fab640b1987f9e8d5615b4d78cdc6504ebec680055f1ecd1131696c980d00a",
+      "records": 4889,
+      "max_timestamp_ns": 1796925960000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "737f349ab6e4f801b4414e1237ff7b507b2512fe2b8cbb0db63bf5538bd53c3c",
+      "records": 12668,
+      "max_timestamp_ns": 1797107340000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "74f9e18bd3e4682feefab3aea1e5c84509cba62600bb3c7656b25136fa90504e",
+      "records": 12651,
+      "max_timestamp_ns": 1797021840000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "7d8187c2508255f207a00fe2af1128a4c5d69c556f60e1472717f362cfa59a8f",
+      "records": 933,
+      "max_timestamp_ns": 1796266980000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "8705155b4eeb845f3c69506f591f7c3d2e5e584dce9503925721880ab76a0357",
+      "records": 3000,
+      "max_timestamp_ns": 1796568060000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "875e2a83b0c3fbb261070b65d1f765048c470833218d44a37a33ec20cdbfb3a3",
+      "records": 58448,
+      "max_timestamp_ns": 1797352260000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "89f3e94e5a4f9eaf04be203467cb4732b175b10513afc5337cdbc8a12a200508",
+      "records": 12685,
+      "max_timestamp_ns": 1797092940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "8a0b51c3afdd14b3e8b449ac969e4546c609033d8b172265d16914478a75aa50",
+      "records": 14624,
+      "max_timestamp_ns": 1797355800000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "8d636f9d2fcb4af358dd01d11a0e7dce7c139f7070f851698dddcc83cac2173b",
+      "records": 290,
+      "max_timestamp_ns": 1796387820000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "920396ff1ca93a2de48e25da9fc764a56b9312cefbb4ed19e114a88c09f39c4f",
+      "records": 14615,
+      "max_timestamp_ns": 1797789060000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "956981bf6594517847147dfd2b06ce967cfd6bb7c1e47b24fc60a1690b824c73",
+      "records": 5985,
+      "max_timestamp_ns": 1796354820000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "9596990ce41dd1538858430a99a46b354979fd4e34a7009071c3fcdd2a97b9d9",
+      "records": 4444,
+      "max_timestamp_ns": 1796828471741327000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "965523360adffdf6583e08963150260f1060c669d8d431308ec01ab9ca215e21",
+      "records": 10000,
+      "max_timestamp_ns": 1796595180000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "97a9b5f34a25e1ce04ead06e7f8cd0bd6551d55d2d9173bc8854d8c088de2b36",
+      "records": 4830,
+      "max_timestamp_ns": 1796838540000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "98c5d9330a16db9b957070011bbdd2c73c56432a225c58363cedc32c6c59dc42",
+      "records": 431,
+      "max_timestamp_ns": 1797660720000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "98e46ed9edc6bf49a374903326d21e7ca655e28bda069715cfa2ffd936adc2fc",
+      "records": 1997,
+      "max_timestamp_ns": 1796474940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "9b39809ffdf79fc83c88709de0b3aa33d13d52ebf1043b9c9fd19f9cc113f7c1",
+      "records": 14796,
+      "max_timestamp_ns": 1797285540000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "9d0d6476ef351ae81068eaab69683846ca5b3c59e3c7c87f920c5bb00631d030",
+      "records": 10000,
+      "max_timestamp_ns": 1796595120000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "9f13ed5c98573d1c43d9e076c375276ebcb71d0e6714774ed47a95696527e210",
+      "records": 1997,
+      "max_timestamp_ns": 1796474940000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "a23336c742bd8c11135d1588bb19cff8a91cedc9ce22d0aa0c87fab9cced3b78",
+      "records": 367,
+      "max_timestamp_ns": 1796508600000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "a79bf0f19651e5f2acfd9ece17c3169dd6db7cd52c02fcadb6c01d2a34083eb5",
+      "records": 3600,
+      "max_timestamp_ns": 1793238930000000000
+    },
+    {
+      "kind": "HISTORICAL_M1",
+      "manifest_sha256": "af8f0bd771b4cd29f313de3a780a1bcc4459f438c58a142c635c97eb3edcb242",
+      "records": 3000,
+      "max_timestamp_ns": 1788357060000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "b17d504decf5411fb3b21c031b59caaeb79717319bd75214989ea20fec4efdfd",
+      "records": 5980,
+      "max_timestamp_ns": 1796354820000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "b6366b432d85770a4b4c34b427a95ad7b7bdd6edfb43251f36a04170f3e2d3b4",
+      "records": 10141,
+      "max_timestamp_ns": 1797094560000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "b6539aa8ff354f54ba227e0ae38e4e02651168ddaac7b271fd1feb4954ef7ef8",
+      "records": 12669,
+      "max_timestamp_ns": 1797110040000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "b9081a8df403d628fc950a1b108e37ebd9b143ea1554e8eb6a38676471ae63b4",
+      "records": 3000,
+      "max_timestamp_ns": 1796594880000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "badbc92391313333eea966b8029d703c3b7e2c43c590cd7979ef9a77cc5be99b",
+      "records": 12670,
+      "max_timestamp_ns": 1797108240000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "bf2955aede4ccc527cc77c4cf271686f93901a4645527120b60b6c8c177195d9",
+      "records": 2002,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "c9aebe6c5685147e90b0a5541c5e4aaeaf36f92ec0e991806e1a0d020e545eb3",
+      "records": 12612,
+      "max_timestamp_ns": 1797093840000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "c9b33e184d1ea5e408ba730649c9db927990fb155858bd7556b85a4ca40d25cb",
+      "records": 10000,
+      "max_timestamp_ns": 1796595120000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "cab7b23df4aceb8a2a17d77eb173bf322946d7eabea662acf3659eabf6c3ca29",
+      "records": 4208,
+      "max_timestamp_ns": 1796848620000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "cbe3de6fdf228e2b37ca79a72bce969e366fe825295c7871b142bb927e14a28c",
+      "records": 6000,
+      "max_timestamp_ns": 1796354820000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "cd393fb608c117089f6c23c1eb516d32630518fe4b8b38076a57702ff1fdcb8d",
+      "records": 14624,
+      "max_timestamp_ns": 1797354600000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "cf4917434e5b6dd0cb3b010f811c979c1fa62a7c2f697257735bad519b18c092",
+      "records": 1992,
+      "max_timestamp_ns": 1796474940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "d2ce0f7df99517ef5118ca8f8b58ae18facea92aa4149425ec7f5ac80aa8f8b0",
+      "records": 12654,
+      "max_timestamp_ns": 1797051540000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "d436784eec2c9e0c6fe9303e30e7bf918ff99b32c0add9602902d386adf77874",
+      "records": 6000,
+      "max_timestamp_ns": 1796354820000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "d46e3f42f0d27ce93d5a3733098b4de03e545559027c5cf7e62bad6bc3ef8aaa",
+      "records": 12675,
+      "max_timestamp_ns": 1797099240000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "d536559fca27e684d694948204d9efd2ad9b9b66e7674c9dd43264c92d9c3c56",
+      "records": 2002,
+      "max_timestamp_ns": 1796595060000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "d73fac24be6cf804c8f1d0d9e2b4a4d52db4990654407c1ed9695a13a001d3bf",
+      "records": 4855,
+      "max_timestamp_ns": 1797284580000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "dab4eff0dc1fb3ccd5806925fcbd415cacddabf6a6ac2badc70c87d01905f7d6",
+      "records": 58292,
+      "max_timestamp_ns": 1797441780000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "db12e701a8e47749637a0ee1e68ff8edfb891775c95e524215141b407861e4ae",
+      "records": 12671,
+      "max_timestamp_ns": 1797050640000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "e01c00ad57cf63693b0ee5000b2f10afb10189169818e4b896e403f19889820a",
+      "records": 4838,
+      "max_timestamp_ns": 1796922961090284800
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "e1a5af266a0cfca7a6ddc221ce4e6d74a70887ce3a4e1e7ef2fdb60111746b9e",
+      "records": 4218,
+      "max_timestamp_ns": 1796848620000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "e6a4dfb210d92b7e1b4f52312afb64d05e47e9c735b1ad3a65cb52e451bbc27f",
+      "records": 4218,
+      "max_timestamp_ns": 1796848620000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "e72c7a40efdb955c119658cdd1b738a2551866603a9249393703cdd856805ad3",
+      "records": 12654,
+      "max_timestamp_ns": 1797101940000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "eb62501e3c51488344ee6ff27753bb8f0ba89e8e25ee20350e1192b094061f71",
+      "records": 12619,
+      "max_timestamp_ns": 1796931840000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "ecdd8f10cf16db5c1d33e8e8499c7893e2b1dd0c5c099d9db0351d61b1ab59a9",
+      "records": 30,
+      "max_timestamp_ns": 1793491766000000000
+    },
+    {
+      "kind": "LOCAL_SEALED_PREFIX",
+      "manifest_sha256": "f2e84c7bb0a0e5a849e2bf63b1fcd8a4676ed744d78d777aa7e596a6acbde7fa",
+      "records": 10000,
+      "max_timestamp_ns": 1797022560000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "f3e132e75f57f43eff1aef18b4a67f9079dcd05642c943878d985622243e6dc6",
+      "records": 58429,
+      "max_timestamp_ns": 1797347940000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "f4a5998d1ce3b6e14e1026d9cb2c609a6f2f3ce695b191684c6293b15d1186ec",
+      "records": 3599,
+      "max_timestamp_ns": 1793412880000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c",
+      "records": 233416,
+      "max_timestamp_ns": 1797651120000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "faaffb11d77230eb6804d643d12cd822276a9ccb0e90d40eca686f5a34a724b3",
+      "records": 3000,
+      "max_timestamp_ns": 1796566980000000000
+    },
+    {
+      "kind": "SEALED_INTRAVELA_DEVELOPMENT",
+      "manifest_sha256": "faf4712264e40b184cf6027e587a004ca898bfc5ed27e3a029b8bf838faf541f",
+      "records": 12647,
+      "max_timestamp_ns": 1797010140000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "fbd110c9fb20e89e57c19d65facd40d10fa516d927c13a8a75ad43ba367cedc8",
+      "records": 933,
+      "max_timestamp_ns": 1796266980000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "fcd57face62fea69c2dc48104c9c0aa9de1c0468d9447a7bce2f21f4e74ce358",
+      "records": 4208,
+      "max_timestamp_ns": 1796848620000000000
+    },
+    {
+      "kind": "LOCAL_CSV_TIMESTAMP_INVENTORY",
+      "manifest_sha256": "fcefa71036a4d41e2d4163bceacafff061f907a8ad48906b7ac1334a41869b95",
+      "records": 3600,
+      "max_timestamp_ns": 1793495471000000000
+    }
+  ],
+  "limitations": [
+    "Metadata reported by the local scanner on 2026-12-21; not independently verified raw captures. Must not be used as certification. All outstanding review items remain unresolved."
+  ]
+}
