@@ -17,7 +17,7 @@ class Tests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)/'test';self.calls=[]
     def tearDown(self):self.tmp.cleanup()
     def runner(self,args,**kwargs):
-        self.calls.append(args);self.assertEqual(args[args.index('--seconds')+1],'14400');self.assertEqual(args[args.index('--attempts')+1],'1')
+        self.calls.append(args);self.assertEqual(Path(kwargs["stdout"].name).name,"supervisor.log");self.assertEqual(args[args.index('--seconds')+1],'14400');self.assertEqual(args[args.index('--attempts')+1],'1')
         return SimpleNamespace(returncode=0)
     def admit(self,dest):return dest/SESSION,'1'*64
     def bundle(self,root,pilot,sha,plan,receipt):
@@ -64,6 +64,10 @@ class Tests(unittest.TestCase):
     def test_real_account_never_calls_capture(self):
         with patch.object(sys,"argv",["capture","--run"]),patch.dict(sys.modules,{"config":SimpleNamespace(MODO_CUENTA="REAL")}),patch.object(q,"capture_once") as capture:
             with self.assertRaisesRegex(RuntimeError,"PRACTICE_REQUIRED"):q.main()
+            capture.assert_not_called()
+    def test_next_requires_prior_recovery(self):
+        with patch.object(sys,"argv",["capture","--run","--next"]),patch.dict(sys.modules,{"config":SimpleNamespace(MODO_CUENTA="PRACTICE")}),patch.object(q,"ROOT",self.root),patch.object(q,"capture_once") as capture:
+            with self.assertRaisesRegex(RuntimeError,"PRIOR_RECOVERY_REQUIRED"):q.main()
             capture.assert_not_called()
     def test_no_run_flag_never_calls_capture(self):
         with patch.object(sys,"argv",["capture"]),patch.object(q,"capture_once") as capture:
