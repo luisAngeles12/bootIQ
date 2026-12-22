@@ -331,6 +331,16 @@ class Tests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"CAPTURE_PROCESS_GAP"):
                 guard.check()
 
+    def test_gap_retains_first_breach_and_original_threshold(self):
+        with patch("recibir_intravela_v2.time.monotonic_ns",side_effect=[0,6_000_000_000,6_250_000_000]), patch("recibir_intravela_v2.time.time_ns",side_effect=[T,T+6_100_000_000,T+6_350_000_000]):
+            guard=CaptureContinuity();guard.phase="CAPTURE_LOOP"
+            with self.assertRaisesRegex(RuntimeError,"CAPTURE_PROCESS_GAP"):guard.check()
+            guard.phase="FINALIZATION";guard.check()
+            r=guard.report()
+            self.assertEqual(r["limit_ns"],5_000_000_000)
+            self.assertEqual(r["first_breach"]["monotonic_delta_ns"],6_000_000_000)
+            self.assertEqual(r["first_breach"]["current_phase"],"CAPTURE_LOOP")
+            self.assertTrue(r["first_breach"]["wall_exceeded"])
     def test_continuity_normal(self):
         with patch("recibir_intravela_v2.time.monotonic_ns",side_effect=[0,250_000_000]), patch("recibir_intravela_v2.time.time_ns",side_effect=[T,T+250_000_000]):
             CaptureContinuity().check()
