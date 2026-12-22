@@ -1,4 +1,5 @@
 """Recover sealed market records from a stopped quarantine capture; no broker calls."""
+import argparse
 import json
 import re
 import time
@@ -78,7 +79,30 @@ def interruption_summary(root):
             for k in ('accepted','ignored','written','highwater'):
                 if type(f.get(k)) is int and f[k]>=0:result[k]=f[k]
             if type(f.get('consumer_alive')) is bool:result['consumer_alive']=f['consumer_alive']
-            result['diagnostic_status']='FAILURE_METADATA_AVAILABLE'
+            continuity=f.get('continuity')
+            if isinstance(continuity,dict):
+                c={}
+                for k in ('limit_ns','checks','max_monotonic_ns','max_abs_wall_ns'):
+                    if type(continuity.get(k)) is int and continuity[k]>=0:c[k]=continuity[k]
+                breach=continuity.get('first_breach')
+                if isinstance(breach,dict):
+                    first={}
+                    for k in ('monotonic_delta_ns','wall_delta_ns'):
+                        if type(breach.get(k)) is int:first[k]=breach[k]
+                    for k in ('monotonic_exceeded','wall_exceeded'):
+                        if type(breach.get(k)) is bool:first[k]=breach[k]
+                    for k in ('previous_phase','current_phase'):
+                        if breach.get(k) in ('INITIALIZATION','SUBSCRIPTION','CAPTURE_LOOP','DEADLINE','UNSUBSCRIPTION','FINALIZATION'):first[k]=breach[k]
+                    c['first_breach']=first
+                result['continuity']=c
+            # Existing failure reports already contain bounded timing summaries.
+            timing=f.get('timing')
+            if isinstance(timing,dict):
+                result['timing']={k:{j:timing[k][j] for j in ('count','max_ms','slow_count')
+                                    if type(timing[k].get(j)) in (int,float) and 0<=timing[k][j]<1e15}
+                                  for k in ('session_check','callback_entry_gap','monitor_gap','original_handler','writer_append','queue_wait')
+                                  if isinstance(timing.get(k),dict)}
+            result['diagnostic_status']='FAILURE_METADATA_AVAILABLE' 
         else:result['diagnostic_status']='NO_FAILURE_SIDECAR'
     except (OSError,ValueError,KeyError,TypeError,AttributeError):pass
     return result
@@ -140,18 +164,20 @@ def recover(root,*,clock=time.time):
 
 
 def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--next",action="store_true");args=p.parse_args()
+    name=q.NEXT_NAME if args.next else q.NAME
     # All three cooperative locks must be free; no recovery while a writer,
     # supervisor or original schedule is alive. No config or connection import.
     try:
         with CaptureLock(DEFAULT_LOCK.with_name('.intravela_v2.schedule.lock')):
             with CaptureLock(DEFAULT_LOCK.with_name('.intravela_v2.supervisor.lock')):
                 with CaptureLock(DEFAULT_LOCK):
-                    result=recover(q.ROOT/q.NAME)
+                    result=recover(q.ROOT/name)
     except (OSError,ValueError,RuntimeError,KeyError,TypeError,AttributeError,zipfile.BadZipFile) as exc:
         reason=str(exc) if str(exc) in ('CAPTURE_LOCK_UNAVAILABLE','RECOVERY_DIRECTORY_NOT_UNIQUE','EXISTING_PARTIAL_RECOVERY_ARCHIVE','ORIGINAL_PLAN_MISMATCH') else type(exc).__name__
         result=dict(status='RECOVERY_REVIEW_REQUIRED',**q.FLAGS,reason=reason)
     print(json.dumps(result,indent=2,allow_nan=False))
-    if 'archive' in result:print('Archivo para compartir:',Path(q.NAME)/result['archive'])
+    if 'archive' in result:print('Archivo para compartir:',Path(name)/result['archive'])
     else:raise SystemExit(1)
 
 if __name__=='__main__':main()
