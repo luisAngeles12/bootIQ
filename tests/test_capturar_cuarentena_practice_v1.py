@@ -28,8 +28,27 @@ class Tests(unittest.TestCase):
                               check=kwargs.pop('check',lambda *a:SESSION),bundle=kwargs.pop('bundle',self.bundle),**kwargs)
     def test_one_capture_only(self):
         r=self.perform();self.assertEqual(r['status'],'QUARANTINED_DATA_ONLY');self.assertEqual(r['temporal_status'],'KNOWN_BOUNDARY_AND_SLOT_CHECK_PASSED')
-        with self.assertRaises(FileExistsError):self.perform()
+        again=self.perform();self.assertEqual(again['status'],'EXISTING_CAPTURE_REVIEW_REQUIRED')
         self.assertEqual(len(self.calls),1)
+    def test_empty_existing_folder_is_safe_to_initialize(self):
+        self.root.mkdir();r=self.perform()
+        self.assertEqual(r['status'],'QUARANTINED_DATA_ONLY');self.assertEqual(len(self.calls),1)
+    def test_existing_failed_or_running_state_is_preserved(self):
+        for status in ('FAILED','RUNNING','INTERRUPTED'):
+            with self.subTest(status=status):
+                self.root.mkdir(exist_ok=True);state=self.root/'state.json'
+                state.write_text(json.dumps({'status':status}));old=state.read_bytes()
+                r=self.perform();self.assertEqual(r['status'],'EXISTING_CAPTURE_REVIEW_REQUIRED')
+                self.assertEqual(r['existing_state'],status);self.assertEqual(state.read_bytes(),old)
+        self.assertEqual(self.calls,[])
+    def test_unknown_files_preserved_without_relaunch(self):
+        self.root.mkdir();f=self.root/'unknown';f.write_bytes(b'fixture')
+        self.assertEqual(self.perform()['status'],'EXISTING_CAPTURE_REVIEW_REQUIRED')
+        self.assertEqual(f.read_bytes(),b'fixture');self.assertEqual(self.calls,[])
+    def test_corrupt_archive_not_relaunched(self):
+        self.root.mkdir();(self.root/q.ARCHIVE).write_bytes(b'invalid zip')
+        r=self.perform();self.assertEqual(r['status'],'EXISTING_CAPTURE_REVIEW_REQUIRED')
+        self.assertFalse(r['archive_envelope_verified']);self.assertEqual(self.calls,[])
     def test_temporal_failure_remains_quarantine(self):
         def reject(*args):raise ValueError('SOURCE_OUTSIDE_FIXED_SLOT_OR_PRIOR_DATA')
         r=self.perform(check=reject);self.assertEqual(r['temporal_status'],'TEMPORAL_REVIEW_REQUIRED');self.assertFalse(r['confirmatory_evidence'])
@@ -54,12 +73,13 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'CLOCK_BEFORE_KNOWN_BOUNDARY'):q.create(100000)
     def test_archive_contains_only_allowlisted_files_and_exact_plan(self):
         self.root.mkdir();p=q.create(NOW);atomic_json(self.root/'plan.json',p);raw=(self.root/'plan.json').read_bytes()
-        pilot=self.root/SESSION;pilot.mkdir();m=dict(session=SESSION,segments=[dict(file='segment_000001.jsonl.gz')]);atomic_json(pilot/'manifest.json',m)
+        pilot=self.root/SESSION;pilot.mkdir();m=dict(session=SESSION,capture_state='COMPLETE',segments=[dict(file='segment_000001.jsonl.gz')]);atomic_json(pilot/'manifest.json',m)
         (pilot/'segment_000001.jsonl.gz').write_bytes(b'fixture');(pilot/'private.txt').write_text('not exported');(self.root/'supervisor.log').write_text('not exported')
-        receipt=dict(plan_sha256=q.prior.digest(raw));sha=q.prior.digest((pilot/'manifest.json').read_bytes())
+        sha=q.prior.digest((pilot/'manifest.json').read_bytes());receipt=dict(status='QUARANTINED_DATA_ONLY',**q.FLAGS,session=SESSION,plan_sha256=q.prior.digest(raw),manifest_sha256=sha)
         with patch.object(q,'verify',return_value=m):dest=q.export(self.root,pilot,sha,p,receipt)
         with zipfile.ZipFile(dest) as z:
             self.assertEqual(set(z.namelist()),{'plan.json','receipt.json',SESSION+'/manifest.json',SESSION+'/segment_000001.jsonl.gz'})
             self.assertEqual(z.read('plan.json'),raw)
+        found=self.perform();self.assertEqual(found['status'],'QUARANTINED_DATA_ONLY');self.assertTrue(found['existing_archive']);self.assertTrue(found['archive_envelope_verified']);self.assertEqual(self.calls,[])
 
 if __name__=='__main__':unittest.main()
