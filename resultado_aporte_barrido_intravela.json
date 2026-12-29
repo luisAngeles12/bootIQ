@@ -1,0 +1,161 @@
+{
+  "status": "DEVELOPMENT_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "rule": {
+    "reference": "UNCHANGED_GEO_FALSA_RUPTURA_2_MIXTO",
+    "control": "SAME_RECOVERY_AND_ROOM_WITH_NEITHER_SIDE_SWEPT",
+    "matching": [
+      "source",
+      "asset",
+      "direction",
+      "prepattern_drift_sign"
+    ],
+    "control_time": "LATEST_UNUSED_STRICTLY_EARLIER_WITHIN_SOURCE",
+    "reference_collision": "VETO_BEFORE_RECEIPT_AND_REGIME",
+    "control_collision": "ALLOW_OTHER_ASSETS_DESCRIPTIVE_ONLY",
+    "pairing": "CHRONOLOGICAL_NO_REPLACEMENT_NO_LABELS",
+    "budget_ms": 100,
+    "independent": false
+  },
+  "sessions": {
+    "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+      "reference": {
+        "n": 15,
+        "matches": 11,
+        "rate": 0.7333333333333333
+      },
+      "control_pool": {
+        "n": 9,
+        "matches": 5,
+        "rate": 0.5555555555555556
+      },
+      "unmatched_reference": {
+        "n": 11,
+        "matches": 9,
+        "rate": 0.8181818181818182
+      },
+      "matched_reference": {
+        "n": 4,
+        "matches": 2,
+        "rate": 0.5
+      },
+      "matched_control": {
+        "n": 4,
+        "matches": 1,
+        "rate": 0.25
+      },
+      "both_match": 0,
+      "reference_only": 2,
+      "control_only": 1,
+      "neither_match": 1,
+      "paired_difference": 0.25,
+      "median_gap_minutes": 2.5,
+      "max_gap_minutes": 43
+    },
+    "pilot_cc024bbb62914649bc163477aea1eb34": {
+      "reference": {
+        "n": 12,
+        "matches": 9,
+        "rate": 0.75
+      },
+      "control_pool": {
+        "n": 12,
+        "matches": 6,
+        "rate": 0.5
+      },
+      "unmatched_reference": {
+        "n": 7,
+        "matches": 4,
+        "rate": 0.5714285714285714
+      },
+      "matched_reference": {
+        "n": 5,
+        "matches": 5,
+        "rate": 1.0
+      },
+      "matched_control": {
+        "n": 5,
+        "matches": 2,
+        "rate": 0.4
+      },
+      "both_match": 2,
+      "reference_only": 3,
+      "control_only": 0,
+      "neither_match": 0,
+      "paired_difference": 0.6,
+      "median_gap_minutes": 32.0,
+      "max_gap_minutes": 105
+    },
+    "pilot_f15d0cc15b414e229917e3169e9c69d6": {
+      "reference": {
+        "n": 26,
+        "matches": 16,
+        "rate": 0.6153846153846154
+      },
+      "control_pool": {
+        "n": 9,
+        "matches": 5,
+        "rate": 0.5555555555555556
+      },
+      "unmatched_reference": {
+        "n": 21,
+        "matches": 12,
+        "rate": 0.5714285714285714
+      },
+      "matched_reference": {
+        "n": 5,
+        "matches": 4,
+        "rate": 0.8
+      },
+      "matched_control": {
+        "n": 5,
+        "matches": 3,
+        "rate": 0.6
+      },
+      "both_match": 3,
+      "reference_only": 1,
+      "control_only": 0,
+      "neither_match": 1,
+      "paired_difference": 0.2,
+      "median_gap_minutes": 29.0,
+      "max_gap_minutes": 74
+    }
+  },
+  "total": {
+    "reference": {
+      "n": 53,
+      "matches": 36,
+      "rate": 0.6792452830188679
+    },
+    "control_pool": {
+      "n": 30,
+      "matches": 16,
+      "rate": 0.5333333333333333
+    },
+    "unmatched_reference": {
+      "n": 39,
+      "matches": 25,
+      "rate": 0.6410256410256411
+    },
+    "matched_reference": {
+      "n": 14,
+      "matches": 11,
+      "rate": 0.7857142857142857
+    },
+    "matched_control": {
+      "n": 14,
+      "matches": 6,
+      "rate": 0.42857142857142855
+    },
+    "both_match": 5,
+    "reference_only": 6,
+    "control_only": 1,
+    "neither_match": 2,
+    "paired_difference": 0.35714285714285715,
+    "median_gap_minutes": 19.0,
+    "max_gap_minutes": 105
+  }
+}
