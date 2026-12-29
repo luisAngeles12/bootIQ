@@ -1,0 +1,44 @@
+{
+  "status": "FRESH_SCOPED_CENSUS_RECONCILED_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "global_boundary_certified": false,
+  "input_sha256": {
+    "inventory": "e437f09b749e45a1543a21dd781fbbc30f7cf49e8aa25e102f65e17de8a2b9be",
+    "clocks": "0396dc8cfd35e775738c678a09f80c84f9403332a1937102159732621638d866",
+    "local_semantic_report": "03dbd42e38522f7f1a93e92d91934bad180a196e45288b7fe82ea96aa0ef23ce",
+    "pilot_local_report": "40b00a8af2b0c50d8c5aacb27d214d63185c00f580710130dfad02bf8bacdd66",
+    "capture_diagnostic": "aa546ef44778833d194e4e47f5bd40e28f71c0666b640fc84f55a23a954383d2",
+    "rest_diagnostic": "d1da51a329b3f801058e27456f62dcf0030ead99df6f49bfc08322d9deb80ded",
+    "census": "90ce2c02953f5e9028aa1e9f38d8b8bb5660f27a756e27098e69e0370334758f"
+  },
+  "source_diff": {
+    "previous_known_sources": 261,
+    "fresh_known_sources": 261,
+    "new_source_count": 0,
+    "new_sources": [],
+    "new_review_entries": [],
+    "old_review_entries_not_reported_in_fresh_scan": []
+  },
+  "known_market_max_ns": 1797972060000000000,
+  "local_sources_read_reported": 99,
+  "formal_inventory_review": 192,
+  "previous_metadata_reported": 97,
+  "remaining_semantic_review": 95,
+  "profile_counts": {
+    "EXACT_JSON_SCHEMA_PROFILE_ONLY": 71,
+    "REQUIRES_SEPARATE_SEMANTIC_REVIEW": 24
+  },
+  "unchanged_tail_observations": 5,
+  "reported_rows_in_unchanged_tails": 21236,
+  "remaining_reasons": {
+    "UNPARSED_RESEARCH_ARTIFACT": 80,
+    "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX": 10,
+    "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS": 3,
+    "MISSING_PILOT_MANIFEST": 1,
+    "SOURCE_UNRESOLVED:ValueError:UNRESOLVED_TIMEZONE": 1
+  },
+  "independent_protocol_ready": false
+}
