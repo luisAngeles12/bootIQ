@@ -1,0 +1,69 @@
+{
+  "status": "DEVELOPMENT_FEATURE_COVERAGE_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "rule": "UNCHANGED_GEO_FALSA_RUPTURA_2_MIXTO",
+  "sessions": {
+    "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+      "windows": 1075,
+      "raw": 47,
+      "unique_minute_upper_bound": 43,
+      "after_collision_veto": 39,
+      "removed_collisions": 8,
+      "after_mixed": 15,
+      "removed_nonmixed": 24,
+      "after_strict_receipt": 15,
+      "removed_receipt": 0,
+      "coverage": 0.013953488372093023
+    },
+    "pilot_cc024bbb62914649bc163477aea1eb34": {
+      "windows": 1046,
+      "raw": 49,
+      "unique_minute_upper_bound": 42,
+      "after_collision_veto": 35,
+      "removed_collisions": 14,
+      "after_mixed": 12,
+      "removed_nonmixed": 23,
+      "after_strict_receipt": 12,
+      "removed_receipt": 0,
+      "coverage": 0.011472275334608031
+    },
+    "pilot_f15d0cc15b414e229917e3169e9c69d6": {
+      "windows": 1046,
+      "raw": 65,
+      "unique_minute_upper_bound": 58,
+      "after_collision_veto": 52,
+      "removed_collisions": 13,
+      "after_mixed": 28,
+      "removed_nonmixed": 24,
+      "after_strict_receipt": 26,
+      "removed_receipt": 2,
+      "coverage": 0.0248565965583174
+    }
+  },
+  "total": {
+    "windows": 3167,
+    "raw": 161,
+    "unique_minute_upper_bound": 143,
+    "after_collision_veto": 126,
+    "removed_collisions": 35,
+    "after_mixed": 55,
+    "removed_nonmixed": 71,
+    "after_strict_receipt": 53,
+    "removed_receipt": 2,
+    "coverage": 0.01673508051784023,
+    "raw_coverage_upper_bound": 0.05083675402589201,
+    "one_per_minute_upper_bound": 0.04515314177455005,
+    "candidates_required_for_five_percent": 159,
+    "additional_required": 106,
+    "raw_count_below_required": false,
+    "one_per_minute_count_below_required": true
+  },
+  "limitations": [
+    "Counts only, not outcome evaluation",
+    "Raw and unique-minute counts are optimistic upper bounds, not permission to relax filters",
+    "Three previously consumed captures, not a future coverage prediction"
+  ]
+}
