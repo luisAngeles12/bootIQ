@@ -12,6 +12,7 @@ from conciliar_restos_inventario_v1 import reconcile_rest
 from reconciliar_metadatos_inventario_v1 import reconcile as reconcile_metadata
 from revisar_bloqueos_captura_v1 import digest
 from revisar_inventario_pendiente_v1 import triage
+from revisar_formatos_legado_v1 import source_session
 
 
 def consolidate(raw,block_raw,rest_raw,metadata_raw,legacy):
@@ -42,7 +43,7 @@ def consolidate(raw,block_raw,rest_raw,metadata_raw,legacy):
             unique=set()
             for match in matches:
                 h=match["manifest_sha256"];name=match["file"]
-                if (h not in sources or sources[h].get("session")!=parent.rsplit("/",1)[-1]
+                if (h not in sources or source_session(sources[h])!=parent.rsplit("/",1)[-1]
                     or not re.fullmatch(r"segment_[0-9]{6}\.jsonl(?:\.gz)?",name)
                     or (h,name) in unique):raise ValueError("SOURCE_REFERENCE_MISMATCH")
                 unique.add((h,name))
