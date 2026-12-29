@@ -9,7 +9,7 @@ from collections import Counter
 import json
 from math import isfinite
 from pathlib import Path
-from preparar_ventanas_desarrollo_v1 import verify_pair,FLAGS
+from preparar_ventanas_desarrollo_v1 import verify_pair,FLAGS,KNOWN,FIRST_AVAILABLE
 from auditar_rechazo_tercios_v1 import label_summary,strict_unique
 from contexto_mercado_fresco import diagnosticar_contexto
 from estrategia_geometria_contextual_v1 import candidates
@@ -84,7 +84,7 @@ def main():
         f,o=verify_pair(path.read_bytes(),path.with_name(path.name.replace(".features.",".outcomes.")).read_bytes())
         if f["manifest_sha256"] in seen:raise ValueError("DUPLICATE_CACHE")
         seen.add(f["manifest_sha256"]);results.append(summarize_windows(f,o))
-    if len(results)!=2:raise ValueError("TWO_CONSUMED_SESSIONS_REQUIRED")
+    if seen not in (set(FIRST_AVAILABLE),set(KNOWN)):raise ValueError("DECLARED_CONSUMED_SESSIONS_REQUIRED")
     with a.output.open("x",encoding="utf-8") as out:json.dump(dict(status="DEVELOPMENT_ONLY",rule=RULE,**FLAGS,sessions=results),out,indent=2,allow_nan=False)
     for r in results:print(r["session"],r["union"],r["classes"],flush=True)
 
