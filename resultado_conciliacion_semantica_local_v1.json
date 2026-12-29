@@ -1,0 +1,32 @@
+{
+  "status": "LOCAL_SEMANTIC_REPORT_RECONCILED_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "global_boundary_certified": false,
+  "input_sha256": {
+    "inventory": "e437f09b749e45a1543a21dd781fbbc30f7cf49e8aa25e102f65e17de8a2b9be",
+    "clocks": "0396dc8cfd35e775738c678a09f80c84f9403332a1937102159732621638d866",
+    "local_semantic_report": "03dbd42e38522f7f1a93e92d91934bad180a196e45288b7fe82ea96aa0ef23ce"
+  },
+  "verified_metadata_reported": 58,
+  "independently_corroborated_archive_verdicts": 5,
+  "remaining_semantic_review": 134,
+  "formal_inventory_review": 192,
+  "known_market_max_ns": 1797972060000000000,
+  "observed_or_conditional_clock_max_ns": 1797979141000000000,
+  "counts": {
+    "REVIEW_REQUIRED": 134,
+    "TERMINAL_SUPERVISOR_METADATA_VERIFIED": 44,
+    "FAILED_AUDIT_METADATA_VERIFIED": 12,
+    "QUARANTINE_PLAN_METADATA_VERIFIED": 2
+  },
+  "remaining_reasons": {
+    "UNPARSED_RESEARCH_ARTIFACT": 119,
+    "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX": 10,
+    "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS": 3,
+    "MISSING_PILOT_MANIFEST": 1,
+    "SOURCE_UNRESOLVED:ValueError:UNRESOLVED_TIMEZONE": 1
+  }
+}
