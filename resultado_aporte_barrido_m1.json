@@ -1,0 +1,97 @@
+{
+  "status": "DEVELOPMENT_M1_PROXY_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "rule": {
+    "reference": "UNCHANGED_GEO_FALSA_RUPTURA_2_MIXTO",
+    "control": "SAME_RECOVERY_AND_ROOM_WITH_NEITHER_SIDE_SWEPT",
+    "matching": [
+      "source",
+      "asset",
+      "direction",
+      "prepattern_drift_sign"
+    ],
+    "control_time": "LATEST_UNUSED_STRICTLY_EARLIER_WITHIN_SOURCE",
+    "reference_collision": "VETO_BEFORE_RECEIPT_AND_REGIME",
+    "control_collision": "ALLOW_OTHER_ASSETS_DESCRIPTIVE_ONLY",
+    "pairing": "CHRONOLOGICAL_NO_REPLACEMENT_NO_LABELS",
+    "budget_ms": 100,
+    "independent": false
+  },
+  "sources": 77,
+  "excluded_overlap_rows": 13404,
+  "results": {
+    "ALL": {
+      "windows": 251232,
+      "reference": {
+        "n": 2220,
+        "matches": 1124,
+        "rate": 0.5063063063063064
+      },
+      "control_pool": {
+        "n": 2954,
+        "matches": 1457,
+        "rate": 0.49322951929587
+      },
+      "unmatched_reference": {
+        "n": 395,
+        "matches": 195,
+        "rate": 0.4936708860759494
+      },
+      "matched_reference": {
+        "n": 1825,
+        "matches": 929,
+        "rate": 0.5090410958904109
+      },
+      "matched_control": {
+        "n": 1825,
+        "matches": 920,
+        "rate": 0.5041095890410959
+      },
+      "both_match": 463,
+      "reference_only": 466,
+      "control_only": 457,
+      "neither_match": 439,
+      "paired_difference": 0.004931506849315068,
+      "median_gap_minutes": 123.0,
+      "max_gap_minutes": 4655
+    },
+    "EXISTING_FIVE": {
+      "windows": 10784,
+      "reference": {
+        "n": 278,
+        "matches": 127,
+        "rate": 0.4568345323741007
+      },
+      "control_pool": {
+        "n": 134,
+        "matches": 65,
+        "rate": 0.48507462686567165
+      },
+      "unmatched_reference": {
+        "n": 147,
+        "matches": 67,
+        "rate": 0.4557823129251701
+      },
+      "matched_reference": {
+        "n": 131,
+        "matches": 60,
+        "rate": 0.4580152671755725
+      },
+      "matched_control": {
+        "n": 131,
+        "matches": 62,
+        "rate": 0.4732824427480916
+      },
+      "both_match": 26,
+      "reference_only": 34,
+      "control_only": 36,
+      "neither_match": 35,
+      "paired_difference": -0.015267175572519083,
+      "median_gap_minutes": 38.0,
+      "max_gap_minutes": 556
+    }
+  }
+}
