@@ -7,7 +7,7 @@ import zipfile
 from almacenar_intravela_v2 import SegmentWriter
 from esquema_intravela_v2 import normalize
 from inventariar_fuentes_reversion_v1 import capture_source
-from revisar_formatos_legado_v1 import inspect_zip,match_segment,observe_dates
+from revisar_formatos_legado_v1 import inspect_zip,match_segment,observe_dates,source_session
 from revisar_bloqueos_captura_v1 import digest
 from test_revisar_inventario_pendiente_v1 import SESSION
 from test_revisar_bloqueos_captura_v1 import T
@@ -38,6 +38,18 @@ class LegacyTest(unittest.TestCase):
         r=inspect_zip(self.zip,self.known,set())
         self.assertTrue(r["all_members_previously_known_or_observed"])
         self.assertEqual(r["member_counts"]["EXACT_KNOWN_SEGMENT_BYTES"],1)
+
+    def test_legacy_seed_without_session(self):
+        self.make_zip()
+        for source in self.known.values():source.pop("session")
+        r=inspect_zip(self.zip,self.known,set())
+        self.assertTrue(r["all_members_previously_known_or_observed"])
+
+    def test_conflicting_seed_session_is_rejected(self):
+        source=next(iter(self.known.values())).copy()
+        source["session"]="pilot_"+"b"*32
+        with self.assertRaisesRegex(ValueError,"AMBIGUOUS_SEED_SESSION"):
+            source_session(source)
 
     def test_changed_segment(self):
         self.make_zip(bad=True)
