@@ -11,7 +11,10 @@ from pathlib import Path
 from almacenar_intravela_v2 import verify,open_segment
 from auditar_minutos_intravela_v3 import reconstruir
 from reconciliar_resultados_intravela_v2 import PrefixContext,later_reference,development_label,REPLAY_FIELDS
-from auditar_rechazo_tercios_v1 import KNOWN,LABELS
+from auditar_rechazo_tercios_v1 import KNOWN as FIRST_AVAILABLE,LABELS
+
+# Supplementary known consumed session recovered from the previously uploaded archive.
+KNOWN={**FIRST_AVAILABLE,"3f737020f763fb95cdb93b5a8bf128450204ab03c9e844353c705ed715fd94a4":"pilot_cc024bbb62914649bc163477aea1eb34"}
 
 FLAGS=dict(authorizes_trades=False,authorizes_learning=False,evaluation_sealed=True,confirmatory_evidence=False)
 
