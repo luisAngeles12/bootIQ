@@ -1,0 +1,415 @@
+{
+  "status": "LOCAL_PILOT_REPORT_RECONCILED_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "global_boundary_certified": false,
+  "input_sha256": {
+    "inventory": "e437f09b749e45a1543a21dd781fbbc30f7cf49e8aa25e102f65e17de8a2b9be",
+    "clocks": "0396dc8cfd35e775738c678a09f80c84f9403332a1937102159732621638d866",
+    "local_semantic_report": "03dbd42e38522f7f1a93e92d91934bad180a196e45288b7fe82ea96aa0ef23ce",
+    "pilot_local_report": "40b00a8af2b0c50d8c5aacb27d214d63185c00f580710130dfad02bf8bacdd66"
+  },
+  "previous_reported_verified": 58,
+  "additional_metadata_verified": 39,
+  "total_metadata_reported_or_verified": 97,
+  "remaining_semantic_review": 95,
+  "formal_inventory_review": 192,
+  "additional_market_records": 0,
+  "independently_corroborated_pilot_verdicts": 2,
+  "counts": {
+    "REVIEW_REQUIRED": 16,
+    "AGGREGATE_ACCEPTED_PILOT_METADATA_VERIFIED": 35,
+    "AGGREGATE_INTERRUPTION_METADATA_VERIFIED": 4
+  },
+  "remaining_reasons": {
+    "UNPARSED_RESEARCH_ARTIFACT": 80,
+    "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX": 10,
+    "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS": 3,
+    "MISSING_PILOT_MANIFEST": 1,
+    "SOURCE_UNRESOLVED:ValueError:UNRESOLVED_TIMEZONE": 1
+  },
+  "remaining": [
+    {
+      "path": "data_backtest_particiones/manifiesto.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_c720_v2/supervisor_8e51039205384b168c459ced213f7d93/attempt_01/pilot_4215f63af60641739fd0facd155f0c30_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0002/supervisor_10387f484c294416aef0abb0475ddbbb/attempt_01/pilot_50b6b99378ac4f119821e5bd0e6760e2",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0002/supervisor_10387f484c294416aef0abb0475ddbbb/attempt_01/pilot_50b6b99378ac4f119821e5bd0e6760e2_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0002/supervisor_10387f484c294416aef0abb0475ddbbb/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/diagnostic_report.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/interruption_recovery.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724.coordinator.lock.recovered.9b613a0e71f14ca8ba58e78ef0076d48.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c721/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c721.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c721_v2/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c721_v2.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c722_780/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_integral_c722_780.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/block_0001/supervisor_ada014039a4147cba183dbc1947c88a8/attempt_01/pilot_27f6dca1c52d40d199b7f80ecaaff6f2",
+      "reason": "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/block_0001/supervisor_ada014039a4147cba183dbc1947c88a8/attempt_01/pilot_27f6dca1c52d40d199b7f80ecaaff6f2_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/block_0001/supervisor_ada014039a4147cba183dbc1947c88a8/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/diagnostic_report.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/interruption_recovery.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722.coordinator.lock.recovered.b02c5c1b00e84e82aa1c544727b429a2.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/diagnostic_report.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/block_0003/supervisor_75cf8caa94974990a753f6d0bc91ebb0/attempt_01/pilot_54f5fc2822734fd78ea819e764c1b343",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725.heartbeat.0d6b13499d964e26b5b7e1849a27e039.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725.heartbeat.984c9d7415be43188b9de034192561b3.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0002/supervisor_a7903f5a599641b9afe4241e768eba5b/attempt_01/pilot_f5de98d0d9ce4c49910c5642fb72b16f",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0002/supervisor_a7903f5a599641b9afe4241e768eba5b/attempt_01/pilot_f5de98d0d9ce4c49910c5642fb72b16f_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0002/supervisor_a7903f5a599641b9afe4241e768eba5b/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b.heartbeat.7a07d516849b46688e1249221ec02a51.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b.heartbeat.d1b0544e8272470cbb37b2af3d9461b0.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0001/supervisor_ca9d8ddc1deb444780434d416aa1ff37/attempt_01/pilot_6152d6e25b064cdeb3a2af6a45446090",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0001/supervisor_ca9d8ddc1deb444780434d416aa1ff37/attempt_01/pilot_6152d6e25b064cdeb3a2af6a45446090_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0001/supervisor_ca9d8ddc1deb444780434d416aa1ff37/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c.heartbeat.4ae281bfe1e5404f8d7c27c82ebfa77b.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c.heartbeat.a936cfdb6db24d9e8fdde17b5aaaf484.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c.heartbeat.e76169f2d47e4b0c9d732fdce175e5eb.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d/progress.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d.coordinator.lock.owner.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d.heartbeat.9aa0d8a847904e44a045577749ea43c9.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d.heartbeat.b7cdef71ab834262899e93fbd9c934ff.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_alta_resolucion_extendida_v2/supervisor_ca27ad6e5b8f489694f9a858dc8f0cd0/attempt_01/pilot_87d393f13da84e3f928bd301056a6576",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_alta_resolucion_extendida_v2/supervisor_ca27ad6e5b8f489694f9a858dc8f0cd0/attempt_01/pilot_87d393f13da84e3f928bd301056a6576_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_archivos_v2/pilot_dd89db8d7c3b498ab75244656a77d236",
+      "reason": "MISSING_PILOT_MANIFEST"
+    },
+    {
+      "path": "data_intravela_archivos_v2/pilot_dd89db8d7c3b498ab75244656a77d236/archive.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_archivos_v2/pilot_dd89db8d7c3b498ab75244656a77d236/segment_000001.jsonl.gz",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_arranque/supervisor_2075fb63b95946d29ad595714a0c888d/attempt_01/pilot_e587edc3aafd4fb38ca5d55b07630f1b_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_arranque/supervisor_2075fb63b95946d29ad595714a0c888d/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_contexto_profundo_v2/supervisor_71a7d25c44374113bf46e981946f9511/attempt_01/pilot_2ea404b643b34b7a88df290c8ced8f17",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_contexto_profundo_v2.zip",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_cuarentena_v1/bootiq_cuarentena_recuperada_v1.zip",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_cuarentena_v1/capture/supervisor_9fc7b3465d18406a8f1977acd69a4b16/attempt_01/pilot_e3127d8ce4844941bdc19947d8627697",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_cuarentena_v1/state.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_cuarentena_v2/bootiq_cuarentena_practice_v1.zip",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_cuarentena_v2/capture/supervisor_ac3aa1bdfe224ecfbb809a2f937c89af/attempt_01/pilot_b5b7ea38c65e4a5991f9e08be687f7f0_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_cuarentena_v2/state.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_extendida_v2/pilot_737f64a0ff0546b0b123956fc5f21444",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_extendida_v2/pilot_de3b0817a131492b8932f99c0501c3c1_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_30654ee50c964fcf84e11f28218326eb/attempt_01/pilot_04eb71e6c12e4681864e16980b2ca3e2",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_30654ee50c964fcf84e11f28218326eb/attempt_01/pilot_04eb71e6c12e4681864e16980b2ca3e2_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_e79536b93214410caf285a6887c2f6f9/attempt_01/pilot_067040d14050448aace53ed791cbe3f2",
+      "reason": "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_e79536b93214410caf285a6887c2f6f9/attempt_01/pilot_067040d14050448aace53ed791cbe3f2_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_f40075de535840dc8594e57133b3f349/attempt_01/pilot_cc8a21c435a44ad79051eb31f1e90387",
+      "reason": "INCOMPLETE_CAPTURE_UNSEALED_SUFFIX"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_f40075de535840dc8594e57133b3f349/attempt_01/pilot_cc8a21c435a44ad79051eb31f1e90387_failure.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_f40075de535840dc8594e57133b3f349/supervisor.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_232f8b56715d4fa6b475d4ecff0b9529_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_6fac5249fd144f4e81b5655de7911654",
+      "reason": "CAPTURE_UNRESOLVED:ValueError:NO_SEALED_RECORDS"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_6fac5249fd144f4e81b5655de7911654_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_supervisor_extendida_v2/supervisor_3db41ca3c1d04c35b46bb7ac67c158a2/attempt_01/pilot_acf965ab1b3746068f37159411c64312_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_intravela_validacion_prospectiva_v2/supervisor_43ce9b0b71794bf7a6d26f2d1f507799/attempt_01/pilot_915dc98a3cdb49a58bba5ba1a7226ba4_audit.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_prospectiva_desarrollo_v1/manifest.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "data_prospectiva_practice/capture_1796508900_1796762280_20261208T204007446804/manifest.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "historial_bot.csv",
+      "reason": "SOURCE_UNRESOLVED:ValueError:UNRESOLVED_TIMEZONE"
+    },
+    {
+      "path": "historial_bot.csv.bak_20261114_215541",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "historial_bot.csv.fase5_pre_migracion.bak",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "historial_bot.zip",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "operaciones_abiertas.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "operaciones_abiertas.json.bak_20261114_215541",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261118T152611421500Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261118T182520966407Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261119T143229263020Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261129T192133707323Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261129T214609730055Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "reportes_bloques_20_practice/bloque20_20261202T172104276468Z.json",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    },
+    {
+      "path": "trazabilidad_rondas_sombra.jsonl",
+      "reason": "UNPARSED_RESEARCH_ARTIFACT"
+    }
+  ]
+}
