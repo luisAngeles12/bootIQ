@@ -1,0 +1,307 @@
+{
+  "status": "PILOT_AGGREGATE_METADATA_REVIEW_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "global_boundary_certified": false,
+  "input_sha256": {
+    "inventory": "e437f09b749e45a1543a21dd781fbbc30f7cf49e8aa25e102f65e17de8a2b9be",
+    "clocks": "0396dc8cfd35e775738c678a09f80c84f9403332a1937102159732621638d866",
+    "local_semantic_report": "03dbd42e38522f7f1a93e92d91934bad180a196e45288b7fe82ea96aa0ef23ce"
+  },
+  "previous_reported_verified": 58,
+  "additional_metadata_verified": 2,
+  "total_metadata_reported_or_verified": 60,
+  "remaining_semantic_review": 132,
+  "formal_inventory_review": 192,
+  "additional_market_records": 0,
+  "counts": {
+    "REVIEW_REQUIRED": 53,
+    "AGGREGATE_ACCEPTED_PILOT_METADATA_VERIFIED": 1,
+    "AGGREGATE_INTERRUPTION_METADATA_VERIFIED": 1
+  },
+  "review": [
+    {
+      "path": "data_diagnostico_c720_v2/supervisor_8e51039205384b168c459ced213f7d93/attempt_01/pilot_4215f63af60641739fd0facd155f0c30_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_c720_v3/supervisor_2133858e43f3433b92535c1858e67915/attempt_01/pilot_37c8f54466794be4a68547527ade6b3a_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0000/supervisor_5cf810fd526345bc9af5acc0a26a81f0/attempt_01/pilot_f26e87cf5d0c4211aa53cf42fb3b45cc_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0001/supervisor_afff047f75034efbbce4f0686da1c320/attempt_01/pilot_991a210c34cd43a7b7a6a3301429c744_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_incremental_c724/block_0002/supervisor_10387f484c294416aef0abb0475ddbbb/attempt_01/pilot_50b6b99378ac4f119821e5bd0e6760e2_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_integral_c721_v2/block_0000/supervisor_cfb09b879aea4453b5b9122aebc93eb1/attempt_01/pilot_35d91dc18ea14d4baca6f514fbe2529f_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_integral_c722_780/block_0000/supervisor_1b374bf9bf5947ba98b5a9761e4912f2/attempt_01/pilot_fdfcfe3e596747ab98a809b625b63d07_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/block_0000/supervisor_1018b33fa7154f1dae0a2de6a709e041/attempt_01/pilot_8ac10df26c5e46a2a01f6e5b62100dab_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722/block_0001/supervisor_ada014039a4147cba183dbc1947c88a8/attempt_01/pilot_27f6dca1c52d40d199b7f80ecaaff6f2_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/block_0000/supervisor_15caa50aaa38481aadb197b5f3d196c9/attempt_01/pilot_b7672fd8141f4789b6b48d7a1b2a8b3c_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/block_0001/supervisor_ae057adb844745dd89bd572f685c424c/attempt_01/pilot_aa1c18363240413686fbe4f148b8e935_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/block_0002/supervisor_2546f680974f452585733b80b1ade451/attempt_01/pilot_a227f398945c44f48a49068c1ef0a636_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_multibloque_c722_v2/block_0003/supervisor_ac7d7450f65647f7992f5886383a8ec2/attempt_01/pilot_e7c1cdbf0641463bae239cf812f4be09_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/block_0000/supervisor_3d39b64f7bac4d8e903e63ddf0c444d2/attempt_01/pilot_30d295c7d610412fb197c4c1432dca53_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/block_0001/supervisor_117d6f7e8f6c4baf98a6d209d68e0daa/attempt_01/pilot_66c847f2dcdd4f3f9aefedcf6ff5e9ea_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/block_0002/supervisor_5c93247bfbf2487e93d732fbdd1ef34f/attempt_01/pilot_133103de6467466a8e65bb800d02ba9b_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725/block_0003/supervisor_75cf8caa94974990a753f6d0bc91ebb0/attempt_01/pilot_54f5fc2822734fd78ea819e764c1b343_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0000/supervisor_b90056dc9d6b4c9d8439a1b80bf4f9fa/attempt_01/pilot_343413c5a53e47b3a11f618e45f8493a_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0001/supervisor_eb455fc027a94d37aca143580ee118c5/attempt_01/pilot_b58a89a95b3a4cc68e00e881d4536e80_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725b/block_0002/supervisor_a7903f5a599641b9afe4241e768eba5b/attempt_01/pilot_f5de98d0d9ce4c49910c5642fb72b16f_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0000/supervisor_a5994bed657148208854cc2a2d46e684/attempt_01/pilot_4d5fed15bfab428b944d73b67fd02e3b_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0001/supervisor_ca9d8ddc1deb444780434d416aa1ff37/attempt_01/pilot_6152d6e25b064cdeb3a2af6a45446090_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725c/block_0003/supervisor_4545d0548b314114948e61912da4a4ca/attempt_01/pilot_0495a94c7c3b48c0ae1ef10cb510d2c1_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d/block_0000/supervisor_514ee7a959404d428b923cd2a1b08e1a/attempt_01/pilot_c471ec80954a48c795f075ce4aa75f39_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d/block_0001/supervisor_508e136aa948404583575f1ff3dcd903/attempt_01/pilot_27b25bc603fb4cdaa7ccf31a0ea7388d_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d/block_0002/supervisor_83e2481b681549949d146dc18cd00486/attempt_01/pilot_d9413217140d45fd9692f8d66e513753_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_diagnostico_reanudable_c725d/block_0003/supervisor_7d369285dc2f4f0ba994d14406da8c2b/attempt_01/pilot_a098cd62492043a18e44971fb9851068_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_alta_resolucion_extendida_v2/supervisor_ca27ad6e5b8f489694f9a858dc8f0cd0/attempt_01/pilot_87d393f13da84e3f928bd301056a6576_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_alta_resolucion_extendida_v2/supervisor_de341871f12b44a8a2e538ed48388d9a/attempt_01/pilot_4cc81a740fc9466291e92b7e471e2986_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_alta_resolucion_v2/supervisor_9ec6a26da2d34b2391eee7361cd167fb/attempt_01/pilot_b845e2ebca0645e0a8878b9cf9a216d8_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_arranque/supervisor_2075fb63b95946d29ad595714a0c888d/attempt_01/pilot_e587edc3aafd4fb38ca5d55b07630f1b_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_contexto_profundo_v2/supervisor_22b0385c18834f8ca1042baefc84fde0/attempt_01/pilot_f15d0cc15b414e229917e3169e9c69d6_audit.json",
+      "semantic_status": "AGGREGATE_ACCEPTED_PILOT_METADATA_VERIFIED",
+      "referenced_manifest_sha256": "f6e5d582e2b52f2d50f85abbd171a5bce955c55806412279bc075be6f829f52c",
+      "referenced_records": 233416,
+      "sha256": "bfd8c0b542849e7a40f1786a0bf19d2371bb8bdb2cc01377c10dc3e37560c528",
+      "additional_market_records": 0
+    },
+    {
+      "path": "data_intravela_contexto_profundo_v2/supervisor_71a7d25c44374113bf46e981946f9511/attempt_01/pilot_2ea404b643b34b7a88df290c8ced8f17_failure.json",
+      "semantic_status": "AGGREGATE_INTERRUPTION_METADATA_VERIFIED",
+      "referenced_manifest_sha256": "09aa26c1356bf2219f251202ccaa2358fb4fb3fc019614d893172b4fcd44ce41",
+      "referenced_records": 83338,
+      "sha256": "ea836cced237707acf19088e5a9be31b032eb7c26fe2759a6549ae4767aeb1fb",
+      "additional_market_records": 0
+    },
+    {
+      "path": "data_intravela_cuarentena_v1/capture/supervisor_9fc7b3465d18406a8f1977acd69a4b16/attempt_01/pilot_e3127d8ce4844941bdc19947d8627697_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_cuarentena_v2/capture/supervisor_ac3aa1bdfe224ecfbb809a2f937c89af/attempt_01/pilot_b5b7ea38c65e4a5991f9e08be687f7f0_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_extendida_v2/pilot_1afb06be69964b3a9397a6638c1831ed_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_extendida_v2/pilot_737f64a0ff0546b0b123956fc5f21444_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_extendida_v2/pilot_de3b0817a131492b8932f99c0501c3c1_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_instrumentada_v2/supervisor_47b76ef765944804a1254cc6f627ea00/attempt_01/pilot_1f0c06a60e854440a8eb5fadb3be5567_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_30654ee50c964fcf84e11f28218326eb/attempt_01/pilot_04eb71e6c12e4681864e16980b2ca3e2_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_9360f82d4f2c4343aebb9dc1082d868a/attempt_01/pilot_cc024bbb62914649bc163477aea1eb34_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_e79536b93214410caf285a6887c2f6f9/attempt_01/pilot_067040d14050448aace53ed791cbe3f2_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_nueva/supervisor_f40075de535840dc8594e57133b3f349/attempt_01/pilot_cc8a21c435a44ad79051eb31f1e90387_failure.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_01b87f677eff4265993ddc5ca84ef322_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_232f8b56715d4fa6b475d4ecff0b9529_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_6fac5249fd144f4e81b5655de7911654_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_piloto_v2/pilot_c5a8489c6a4f48bb94927d5042e6f519_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_supervisor_extendida_v2/supervisor_3db41ca3c1d04c35b46bb7ac67c158a2/attempt_01/pilot_acf965ab1b3746068f37159411c64312_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_supervisor_extendida_v2/supervisor_44280d201cd746138c5437791493170e/attempt_01/pilot_a70376b1749b4259883b5f1543acb104_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_supervisor_extendida_v2/supervisor_ae138b64209d48498119e8c1ca18beac/attempt_01/pilot_6bcd8f1d407d47b48ca622a09cf1fea1_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_supervisor_extendida_v2/supervisor_bd3cd5d685284c5690f85ab0134ebaa4/attempt_01/pilot_ef89ba13f2f742369ae5baf62c41961c_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_supervisor_v2/supervisor_7cbcf0b054ef43fbbc9ea6e4e31d382b/attempt_01/pilot_e8284f7ecceb43f99f372e16b11c456a_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_validacion_prospectiva_v2/supervisor_19829497b9d348f189a5745752db6f0a/attempt_01/pilot_0709b8a0bc2d4df5a6c29048aee87293_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_validacion_prospectiva_v2/supervisor_43ce9b0b71794bf7a6d26f2d1f507799/attempt_01/pilot_915dc98a3cdb49a58bba5ba1a7226ba4_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    },
+    {
+      "path": "data_intravela_validacion_prospectiva_v2/supervisor_f8aa923868be409d9724048e298b7deb/attempt_01/pilot_329406128f9647bd87fd9188a00423c9_audit.json",
+      "semantic_status": "REVIEW_REQUIRED",
+      "diagnostic": "BYTES_OR_SCHEMA_UNAVAILABLE"
+    }
+  ]
+}
