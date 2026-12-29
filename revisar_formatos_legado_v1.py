@@ -18,7 +18,7 @@ import zlib
 from conciliar_restos_inventario_v1 import reconcile_rest
 from reconciliar_metadatos_inventario_v1 import reconcile as reconcile_metadata
 from revisar_bloqueos_captura_v1 import locate, digest
-from revisar_inventario_pendiente_v1 import safe_relative, SHA
+from revisar_inventario_pendiente_v1 import safe_relative, SHA, PILOT
 from inventariar_fuentes_reversion_v1 import timestamp_ns,TIME_FIELDS
 
 MAX_FILE=64*1024*1024
@@ -39,13 +39,28 @@ def read_file(p,cap=MAX_FILE):
     return raw
 
 
+def source_session(source):
+    """Legacy seed entries may identify the pilot in paths, not a session field."""
+    candidates=set()
+    for path in [source["source"],*source.get("local_copies",[])]:
+        candidates.update(part for part in safe_relative(path).parts if PILOT.fullmatch(part))
+    if "session" in source:
+        identity=source["session"]
+        if not isinstance(identity,str) or not PILOT.fullmatch(identity):
+            raise ValueError("INVALID_SEED_SESSION")
+        candidates.add(identity)
+    if len(candidates)!=1:
+        raise ValueError("AMBIGUOUS_SEED_SESSION")
+    return next(iter(candidates))
+
+
 def known_manifest_entries(raw,known):
     h=digest(raw)
     s=known.get(h)
     if not s or s["kind"] not in ("SEALED_INTRAVELA_DEVELOPMENT","LOCAL_SEALED_PREFIX"):
         return None
     m=json.loads(raw)
-    if m["session"]!=s.get("session") or m["records"]!=s["records"]:
+    if m["session"]!=source_session(s) or m["records"]!=s["records"]:
         raise ValueError("KNOWN_MANIFEST_MISMATCH")
     entries={}
     for seg in m["segments"]:
@@ -135,7 +150,8 @@ def match_segment(root,path,report_hash,inventory):
     session=p.parent.name
     matches=[]
     for s in inventory["sources"]:
-        if s.get("session")!=session:continue
+        if s.get("kind") not in ("SEALED_INTRAVELA_DEVELOPMENT","LOCAL_SEALED_PREFIX"):continue
+        if source_session(s)!=session:continue
         for rel in [s["source"],*s.get("local_copies",[])]:
             try:
                 manifest=read_file(locate(root,rel+"/manifest.json"),MAX_MANIFEST)
