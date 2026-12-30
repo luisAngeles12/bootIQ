@@ -1,0 +1,151 @@
+{
+  "status": "DEVELOPMENT_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "rule": {
+    "path": "60_BOUNDARY_SECONDS_STRICTLY_BEFORE_RECEIPT",
+    "primary": "SIGN_LAST_CLOSE_MINUS_SECOND_29_CLOSE",
+    "comparator": "SIGN_LAST_CLOSE_MINUS_FIRST_OPEN",
+    "paired": "BOTH_NONZERO_SAME_WINDOWS",
+    "secondary": "AGREEMENT_ONLY_VETO_ALL_SAME_MINUTE",
+    "budget_ms": 100,
+    "minimum_coverage": 0.05,
+    "target_rate": 0.6
+  },
+  "sessions": {
+    "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+      "windows": 1075,
+      "counts": {
+        "cached": 1075,
+        "strict_receipt": 1031,
+        "path_verified": 1031,
+        "paired": 1004,
+        "zero_direction": 27
+      },
+      "paired": {
+        "body_DIRECTIONAL_MISMATCH": 504,
+        "tail_DIRECTIONAL_MISMATCH": 487,
+        "body_DIRECTIONAL_MATCH": 487,
+        "tail_DIRECTIONAL_MATCH": 504,
+        "body_FLAT": 13,
+        "tail_FLAT": 13
+      },
+      "matched_comparison": {
+        "neither": 397,
+        "both": 384,
+        "tail_only": 120,
+        "body_only": 103
+      },
+      "agreement_raw": 779,
+      "agreement_unique": {
+        "candidates": 7,
+        "DIRECTIONAL_MATCH": 3,
+        "DIRECTIONAL_MISMATCH": 4,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "rate": 0.42857142857142855,
+        "coverage": 0.0065116279069767444,
+        "hypothetical_pnl_075": -1.75,
+        "blocks": [
+          {
+            "candidates": 7,
+            "matches": 3,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 0,
+        "blocks_at_least_12": 0
+      }
+    },
+    "pilot_cc024bbb62914649bc163477aea1eb34": {
+      "windows": 1046,
+      "counts": {
+        "cached": 1046,
+        "strict_receipt": 1039,
+        "path_verified": 1039,
+        "paired": 1008,
+        "zero_direction": 31
+      },
+      "paired": {
+        "body_DIRECTIONAL_MATCH": 509,
+        "tail_DIRECTIONAL_MATCH": 501,
+        "body_DIRECTIONAL_MISMATCH": 486,
+        "tail_DIRECTIONAL_MISMATCH": 494,
+        "body_FLAT": 13,
+        "tail_FLAT": 13
+      },
+      "matched_comparison": {
+        "both": 394,
+        "tail_only": 107,
+        "neither": 392,
+        "body_only": 115
+      },
+      "agreement_raw": 782,
+      "agreement_unique": {
+        "candidates": 7,
+        "DIRECTIONAL_MATCH": 3,
+        "DIRECTIONAL_MISMATCH": 4,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "rate": 0.42857142857142855,
+        "coverage": 0.006692160611854685,
+        "hypothetical_pnl_075": -1.75,
+        "blocks": [
+          {
+            "candidates": 7,
+            "matches": 3,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 0,
+        "blocks_at_least_12": 0
+      }
+    },
+    "pilot_f15d0cc15b414e229917e3169e9c69d6": {
+      "windows": 1046,
+      "counts": {
+        "cached": 1046,
+        "strict_receipt": 1021,
+        "path_verified": 1021,
+        "zero_direction": 31,
+        "paired": 990
+      },
+      "paired": {
+        "body_DIRECTIONAL_MATCH": 505,
+        "tail_DIRECTIONAL_MATCH": 504,
+        "body_DIRECTIONAL_MISMATCH": 475,
+        "tail_DIRECTIONAL_MISMATCH": 476,
+        "body_FLAT": 10,
+        "tail_FLAT": 10
+      },
+      "matched_comparison": {
+        "both": 398,
+        "neither": 379,
+        "tail_only": 106,
+        "body_only": 107
+      },
+      "agreement_raw": 776,
+      "agreement_unique": {
+        "candidates": 6,
+        "DIRECTIONAL_MATCH": 2,
+        "DIRECTIONAL_MISMATCH": 4,
+        "FLAT": 0,
+        "UNVERIFIED": 0,
+        "rate": 0.3333333333333333,
+        "coverage": 0.0057361376673040155,
+        "hypothetical_pnl_075": -2.5,
+        "blocks": [
+          {
+            "candidates": 6,
+            "matches": 2,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 0,
+        "blocks_at_least_12": 0
+      }
+    }
+  }
+}
