@@ -21,8 +21,8 @@ D = os.environ["BOOTIQ_TRABAJO"] + "/datos/forex"
 PARES = ("EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "EURJPY")
 GRUPOS = {
     "forex": PARES + ("EURGBP", "EURCHF", "GBPJPY", "USDCHF", "NZDUSD", "EURCAD", "GBPCAD", "GBPCHF", "CADCHF"),
-    "materias": ("XAUUSD", "XAGUSD", "WTIUSD", "BCOUSD"),
-    "indices": ("SPXUSD", "NSXUSD", "GRXEUR", "UKXGBP", "FRXEUR", "JPXJPY", "HKXHKD", "ETXEUR"),
+    "materias": ("XAUUSD", "XAGUSD", "BCOUSD"),
+    "indices": ("SPXUSD", "NSXUSD", "GRXEUR", "UKXGBP", "FRXEUR", "JPXJPY", "HKXHKD"),
 }
 WEB = "https://www.histdata.com"
 AGENTE = {"User-Agent": "Mozilla/5.0"}
