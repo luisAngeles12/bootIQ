@@ -126,8 +126,10 @@ if __name__ == "__main__":
     desde, hasta, paso = map(int, sys.argv[3:6])
     t0 = time.time()
     registros, candidatas, n = ejecutar(ruta, desde, hasta, paso)
-    with open(salida, "wb") as archivo:
+    # Escritura atomica: un corte no deja un trozo truncado que parezca completo.
+    with open(salida + ".tmp", "wb") as archivo:
         pickle.dump({"registros": registros, "candidatas": candidatas,
                      "desde": desde, "hasta": hasta, "paso": paso}, archivo)
+    os.replace(salida + ".tmp", salida)
     print(os.path.basename(salida), "activos", n, "registros", len(registros),
           "candidatas", len(candidatas), "seg", round(time.time() - t0, 1))
