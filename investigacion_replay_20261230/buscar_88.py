@@ -68,22 +68,32 @@ def filtros(t, c):
     return f | {f"{h:02d}-{h + 4:02d}h": (hora >= h) & (hora < h + 4) for h in range(0, 24, 4)}
 
 
-def prob_modelo(t, m, c, y):
+def variables(t, m, c):
     X = pd.DataFrame(m)
     X["hora"], X["minuto"] = t // 3600 % 24, t // 60 % 60
     sd = c.diff().rolling(60, min_periods=40).std()
     X["sd"] = sd / sd.rolling(1440, min_periods=300).median()
-    X = X.values.astype("float32")
-    ok, tr, p = np.isfinite(y) & (y != 0) & np.isfinite(X[:, 0]), (t >= INICIO) & (t < VALIDA - 900), np.full(len(t), np.nan)
-    def ajusta(q):
-        return HistGradientBoostingClassifier(max_iter=150, learning_rate=.05, max_leaf_nodes=15, min_samples_leaf=1000, l2_regularization=10,
-                                              random_state=0, early_stopping=False).fit(X[q], y[q] > 0)
+    return X.values.astype("float32")
+
+
+def ajustar(X, y, q):
+    q = q & np.isfinite(y) & (y != 0) & np.isfinite(X[:, 0])
+    return HistGradientBoostingClassifier(max_iter=150, learning_rate=.05, max_leaf_nodes=15, min_samples_leaf=1000, l2_regularization=10,
+                                          random_state=0, early_stopping=False).fit(X[q], y[q] > 0)
+
+
+def en_entrenamiento(t):
+    return (t >= INICIO) & (t < VALIDA - 900)
+
+
+def prob_modelo(t, m, c, y):
+    X, tr, p = variables(t, m, c), en_entrenamiento(t), np.full(len(t), np.nan)
     cortes = np.linspace(INICIO, VALIDA, 4)
     for a, b in zip(cortes, cortes[1:]):
         q = (t >= a) & (t < b)
-        p[q] = ajusta(ok & tr & ((t < a - 86400) | (t >= b + 86400))).predict_proba(X[q])[:, 1]
+        p[q] = ajustar(X, y, tr & ((t < a - 86400) | (t >= b + 86400))).predict_proba(X[q])[:, 1]
     fuera = (t < INICIO) | (t >= VALIDA)
-    p[fuera] = ajusta(ok & tr).predict_proba(X[fuera])[:, 1]
+    p[fuera] = ajustar(X, y, tr).predict_proba(X[fuera])[:, 1]
     p[~np.isfinite(X[:, 0])] = np.nan
     return p
 
