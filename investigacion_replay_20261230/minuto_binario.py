@@ -89,11 +89,11 @@ def modelo(X, y, max_filas=1_500_000):
                                           l2_regularization=10, random_state=0, early_stopping=False).fit(X.iloc[i], y.iloc[i] > 0)
 
 
-def senal_modelo(v, X, valida):
-    """TRAIN: prediccion cruzada por meses con un dia de margen. Despues: ajuste en TRAIN."""
+def senal_modelo(v, X, valida, por_dias=False):
+    """TRAIN: prediccion cruzada por meses (o por dias) en tres bloques seguidos, con un dia de margen. Despues: ajuste en TRAIN."""
     p = pd.Series(np.nan, index=v.index)
     tr = v["from"] < valida - 180
-    mes = pd.to_datetime(v["from"], unit="s").dt.month.where(tr)
+    mes = pd.to_datetime(v["from"], unit="s").dt.month.where(tr) if not por_dias else (v["from"] // 86400).where(tr)
     orden = v.loc[tr].groupby(mes[tr])["from"].min().sort_values().index
     bloques = np.array_split(orden, 3)
     for b in bloques:
