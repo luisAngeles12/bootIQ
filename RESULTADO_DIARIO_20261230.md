@@ -39,6 +39,8 @@ Resultados netos de 10 pb por lado y de la financiación real. Una operación es
 | 4h_tendencia_180_larga | +0.99 | +1.01 | +2.0 | 52.3 / 48.8 | 4,982 | 33.9 | sí |
 | 4h_donchian_120_60_larga | +0.83 | +0.93 | +1.8 | 50.3 / 49.5 | 1,099 | 42.0 | no |
 
+`tendencia_30d` queda fuera por muy poco: su t es 1.994, que la tabla redondea a 2.0. La regla se aplicó sin redondear.
+
 Referencias (Sharpe TRAIN / VALIDACIÓN): mantener BTC +0.44 / +1.81; universo a partes iguales +0.49 / +0.84.
 
 ## FINAL (2025-01 a 2026-11), abierto una vez
