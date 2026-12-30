@@ -1,5 +1,7 @@
 # Resultado: opción binaria de 1 minuto en sesiones de 20 — 2026-12-30
 
+> **Actualización:** el examen posterior de diciembre no confirmó esta ventaja. Ver `RESULTADO_DICIEMBRE_1MIN_20261230.md`.
+
 **Hay una ventaja pequeña y medible a 1 minuto en BTC y ETH con precio real de mercado. En OTC y en forex real no se encontró ninguna.** No llega al 60% de forma sostenida, y falta comprobar que IQ Option ofrezca ese contrato con precio real. No se habilitan órdenes ni se cambia ningún componente operativo.
 
 Protocolo fijado antes de medir: `PROTOCOLO_1MIN_SESION20_20261230.md` (commit `538ae6d0`). La exclusión horaria de forex, el código y la selección se fijaron en `b2671b9f`, antes de abrir FINAL. Pago supuesto 85%; equilibrio 54.05%.
