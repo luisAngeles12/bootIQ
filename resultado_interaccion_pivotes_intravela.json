@@ -1,0 +1,323 @@
+{
+  "status": "DEVELOPMENT_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "rule": {
+    "prior_bars": 22,
+    "pattern_bars": 2,
+    "pivot": "STRICT_ADJACENT_HIGH_OR_LOW_CONFIRMED_INSIDE_PRIOR",
+    "bracket": "NEAREST_PIVOT_BELOW_AND_ABOVE_LAST_PRIOR_CLOSE",
+    "interaction": "PENULTIMATE_TOUCH_ONE_SIDE_ONLY_CONFIRM_NO_OPPOSITE_TOUCH",
+    "rejection": "FINAL_CLOSE_STRICTLY_INSIDE_BRACKET_AND_DIRECTIONAL_EXTENSION",
+    "continuation": "BOTH_CLOSES_STRICTLY_BEYOND_SAME_LEVEL_AND_DIRECTIONAL_EXTENSION",
+    "body_direction_required": true,
+    "close_on_level_abstains": true,
+    "prior_regimes": [
+      "RANGO",
+      "MIXTO",
+      "TENDENCIA_ALCISTA",
+      "TENDENCIA_BAJISTA"
+    ],
+    "strict_receipt": true,
+    "collision_policy": "EXCLUDE_ALL_ACROSS_CLASSES_BEFORE_RECEIPT",
+    "budget_ms": 100
+  },
+  "sessions": {
+    "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+      "windows": 1075,
+      "raw_candidates": 244,
+      "union": {
+        "candidates": 84,
+        "DIRECTIONAL_MATCH": 43,
+        "DIRECTIONAL_MISMATCH": 39,
+        "FLAT": 2,
+        "UNVERIFIED": 0,
+        "rate": 0.5119047619047619,
+        "coverage": 0.07813953488372093,
+        "hypothetical_pnl_075": -8.75,
+        "blocks": [
+          {
+            "candidates": 20,
+            "matches": 10,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 8,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 12,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 10,
+            "complete": true
+          },
+          {
+            "candidates": 4,
+            "matches": 3,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 4,
+        "blocks_at_least_12": 1
+      },
+      "classes": {
+        "INTERNAL_PIVOT_REJECTION": {
+          "candidates": 30,
+          "DIRECTIONAL_MATCH": 17,
+          "DIRECTIONAL_MISMATCH": 13,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "rate": 0.5666666666666667,
+          "coverage": 0.027906976744186046,
+          "hypothetical_pnl_075": -0.25,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 11,
+              "complete": true
+            },
+            {
+              "candidates": 10,
+              "matches": 6,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 1,
+          "blocks_at_least_12": 0
+        },
+        "INTERNAL_PIVOT_CROSS_CONTINUATION": {
+          "candidates": 54,
+          "DIRECTIONAL_MATCH": 26,
+          "DIRECTIONAL_MISMATCH": 26,
+          "FLAT": 2,
+          "UNVERIFIED": 0,
+          "rate": 0.48148148148148145,
+          "coverage": 0.05023255813953489,
+          "hypothetical_pnl_075": -8.5,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 8,
+              "complete": true
+            },
+            {
+              "candidates": 20,
+              "matches": 10,
+              "complete": true
+            },
+            {
+              "candidates": 14,
+              "matches": 8,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 2,
+          "blocks_at_least_12": 0
+        }
+      }
+    },
+    "pilot_cc024bbb62914649bc163477aea1eb34": {
+      "windows": 1046,
+      "raw_candidates": 256,
+      "union": {
+        "candidates": 90,
+        "DIRECTIONAL_MATCH": 38,
+        "DIRECTIONAL_MISMATCH": 50,
+        "FLAT": 2,
+        "UNVERIFIED": 0,
+        "rate": 0.4222222222222222,
+        "coverage": 0.08604206500956023,
+        "hypothetical_pnl_075": -23.5,
+        "blocks": [
+          {
+            "candidates": 20,
+            "matches": 8,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 5,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 9,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 12,
+            "complete": true
+          },
+          {
+            "candidates": 10,
+            "matches": 4,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 4,
+        "blocks_at_least_12": 1
+      },
+      "classes": {
+        "INTERNAL_PIVOT_REJECTION": {
+          "candidates": 35,
+          "DIRECTIONAL_MATCH": 16,
+          "DIRECTIONAL_MISMATCH": 17,
+          "FLAT": 2,
+          "UNVERIFIED": 0,
+          "rate": 0.45714285714285713,
+          "coverage": 0.033460803059273424,
+          "hypothetical_pnl_075": -7.0,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 6,
+              "complete": true
+            },
+            {
+              "candidates": 15,
+              "matches": 10,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 1,
+          "blocks_at_least_12": 0
+        },
+        "INTERNAL_PIVOT_CROSS_CONTINUATION": {
+          "candidates": 55,
+          "DIRECTIONAL_MATCH": 22,
+          "DIRECTIONAL_MISMATCH": 33,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "rate": 0.4,
+          "coverage": 0.052581261950286805,
+          "hypothetical_pnl_075": -16.5,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 7,
+              "complete": true
+            },
+            {
+              "candidates": 20,
+              "matches": 8,
+              "complete": true
+            },
+            {
+              "candidates": 15,
+              "matches": 7,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 2,
+          "blocks_at_least_12": 0
+        }
+      }
+    },
+    "pilot_f15d0cc15b414e229917e3169e9c69d6": {
+      "windows": 1046,
+      "raw_candidates": 261,
+      "union": {
+        "candidates": 82,
+        "DIRECTIONAL_MATCH": 40,
+        "DIRECTIONAL_MISMATCH": 41,
+        "FLAT": 1,
+        "UNVERIFIED": 0,
+        "rate": 0.4878048780487805,
+        "coverage": 0.07839388145315487,
+        "hypothetical_pnl_075": -12.0,
+        "blocks": [
+          {
+            "candidates": 20,
+            "matches": 7,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 9,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 12,
+            "complete": true
+          },
+          {
+            "candidates": 20,
+            "matches": 10,
+            "complete": true
+          },
+          {
+            "candidates": 2,
+            "matches": 2,
+            "complete": false
+          }
+        ],
+        "complete_blocks": 4,
+        "blocks_at_least_12": 1
+      },
+      "classes": {
+        "INTERNAL_PIVOT_REJECTION": {
+          "candidates": 34,
+          "DIRECTIONAL_MATCH": 17,
+          "DIRECTIONAL_MISMATCH": 17,
+          "FLAT": 0,
+          "UNVERIFIED": 0,
+          "rate": 0.5,
+          "coverage": 0.032504780114722756,
+          "hypothetical_pnl_075": -4.25,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 9,
+              "complete": true
+            },
+            {
+              "candidates": 14,
+              "matches": 8,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 1,
+          "blocks_at_least_12": 0
+        },
+        "INTERNAL_PIVOT_CROSS_CONTINUATION": {
+          "candidates": 48,
+          "DIRECTIONAL_MATCH": 23,
+          "DIRECTIONAL_MISMATCH": 24,
+          "FLAT": 1,
+          "UNVERIFIED": 0,
+          "rate": 0.4791666666666667,
+          "coverage": 0.045889101338432124,
+          "hypothetical_pnl_075": -7.75,
+          "blocks": [
+            {
+              "candidates": 20,
+              "matches": 8,
+              "complete": true
+            },
+            {
+              "candidates": 20,
+              "matches": 12,
+              "complete": true
+            },
+            {
+              "candidates": 8,
+              "matches": 3,
+              "complete": false
+            }
+          ],
+          "complete_blocks": 2,
+          "blocks_at_least_12": 1
+        }
+      }
+    }
+  }
+}
