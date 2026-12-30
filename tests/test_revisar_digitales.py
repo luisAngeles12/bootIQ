@@ -41,6 +41,13 @@ class Digitales(unittest.TestCase):
         self.assertEqual(r.periodos(ins), {7: 60})
         self.assertEqual(api.enviados, ["digital-option-instruments.get-instruments"])
 
+    def test_lista_de_abiertas_y_respaldo(self):
+        lista = {"underlying": [{"underlying": "EURUSD-op", "active_id": 1861, "schedule": [{"open": 10, "close": 20}]},
+                                {"underlying": "GBPUSD-op", "active_id": 2, "schedule": [{"open": 30, "close": 40}]},
+                                {"underlying": "USDJPY-op", "active_id": 3, "is_suspended": True, "schedule": [{"open": 10, "close": 20}]}]}
+        self.assertEqual(r.elegir(r.abiertos(lista, 15), {"GBPUSD": 5}), {"EURUSD-op": 1861})
+        self.assertEqual(r.elegir(r.abiertos(None, 15), {"GBPUSD": 5, "OTRO": 9}), {"GBPUSD": 5})
+
     def test_no_hay_ordenes(self):
         arbol = ast.parse((RAIZ / "revisar_digitales_1min_practice.py").read_text(encoding="utf8"))
         usados = {n.attr for n in ast.walk(arbol) if isinstance(n, ast.Attribute)}

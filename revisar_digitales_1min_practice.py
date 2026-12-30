@@ -83,6 +83,34 @@ def periodos(instrumentos):
     return {x["index"]: x.get("period") for x in lista if isinstance(x, dict) and "index" in x}
 
 
+def abiertos(lista, ahora):
+    """{nombre: numero} de las digitales abiertas ahora segun la lista de IQ."""
+    r = {}
+    for x in (lista or {}).get("underlying", []):
+        horario = x.get("schedule") or []
+        if not x.get("is_suspended") and any(h["open"] <= ahora < h["close"] for h in horario):
+            r[str(x.get("underlying") or x.get("name"))] = int(x["active_id"])
+    return r
+
+
+def pedir_lista(iq, segundos=10.0):
+    api = iq.api
+    api.underlying_list_data = None
+    api.get_digital_underlying()
+    api.send_websocket_request("sendMessage", {"name": "digital-option-instruments.get-underlying-list", "version": "1.0",
+                                               "body": {"filter_suspended": True}})
+    fin = time.time() + segundos
+    while time.time() < fin and not (api.underlying_list_data or {}).get("underlying"):
+        time.sleep(.05)
+    return api.underlying_list_data
+
+
+def elegir(digitales, catalogo):
+    """Pares conocidos dentro de la lista digital; sin lista, los del catalogo del bot."""
+    fuente = digitales or catalogo
+    return {p + s: int(fuente[p + s]) for p in PARES for s in SUFIJOS if p + s in fuente}
+
+
 def main():
     import conexion
     import estado
@@ -93,11 +121,12 @@ def main():
     if iq.get_balance_mode() != "PRACTICE":
         raise SystemExit("BLOQUEADO: la cuenta no es PRACTICE.")
     print("\nSolo consulta: no se envian ordenes.", time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()))
+    digitales = abiertos(pedir_lista(iq), time.time())
+    print(f"Digitales abiertas segun IQ: {len(digitales)}", ", ".join(sorted(digitales)) or "(sin respuesta: uso el catalogo del bot)")
     muestra, con_precio = None, 0
-    for activo in (p + s for p in PARES for s in SUFIJOS):
-        if activo not in codigos.ACTIVES:
-            continue
-        recibido, instrumentos = consultar(iq, activo, int(codigos.ACTIVES[activo]))
+    for activo, numero_activo in elegir(digitales, codigos.ACTIVES).items():
+        codigos.ACTIVES[activo] = numero_activo
+        recibido, instrumentos = consultar(iq, activo, numero_activo)
         duracion = periodos(instrumentos)
         for (canal, indice), m in recibido.items():
             muestra = muestra or m
