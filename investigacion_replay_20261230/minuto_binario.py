@@ -30,6 +30,13 @@ def preparar(v):
     return v
 
 
+def sin_cierre_ny(v):
+    """Forex: el bid cae y rebota entre las 16 y 19 h de Nueva York porque se abre el spread; no es movimiento cobrable."""
+    h = pd.to_datetime(v["from"], unit="s", utc=True).dt.tz_convert("America/New_York").dt.hour
+    v.loc[h.between(16, 19), ["y", "y2"]] = np.nan
+    return v
+
+
 def reglas(v):
     """Direccion de seguimiento (+1/-1/0) con datos hasta el cierre de cada vela."""
     a = v["activo"]
@@ -128,6 +135,8 @@ if __name__ == "__main__":
     ruta, VALIDA, FINAL, FIN = MERCADO[sys.argv[1]]
     solo = sys.argv[3].split(",") if len(sys.argv) > 3 and sys.argv[2] == "--final" else None
     v = preparar(pd.read_parquet(ruta, filters=[("from", "<", FIN if solo else FINAL)]))
+    if sys.argv[1] == "forex":
+        v = sin_cierre_ny(v)
     s = reglas(v)
     if solo is None or "modelo" in solo:
         p = senal_modelo(v, variables(v), VALIDA)
