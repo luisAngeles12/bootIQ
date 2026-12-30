@@ -23,7 +23,7 @@ ACTIVOS = {  # pago, referencias {nombre: [(serie, signo)]}
 VENCE, UMBRALES, P_MODELO, MINIMO = (1, 5), (1.5, 2, 2.5, 3, 4), (.54, .56, .58, .60), 430
 
 
-def cargar(activo, limite):
+def cargar(activo, limite, inicio=INICIO):
     """Matrices de minutos seguidos: cierre de cada serie, y apertura del activo."""
     series = {activo} | {s for r in ACTIVOS[activo][1].values() for s, _ in r}
     partes = []
@@ -31,11 +31,11 @@ def cargar(activo, limite):
         quiero = [s for s in series if s in GRUPOS.get(g, []) or (g == "forex" and not any(s in x for x in GRUPOS.values()))]
         if quiero:
             partes.append(pd.read_parquet(bi.GRUPO[g][0], columns=["activo", "from", "open", "close"],
-                                          filters=[("activo", "in", quiero), ("from", ">=", INICIO), ("from", "<", limite)]))
+                                          filters=[("activo", "in", quiero), ("from", ">=", inicio), ("from", "<", limite)]))
     v = pd.concat(partes)
     if set(v["activo"]) != series:
         raise SystemExit(f"faltan series: {series - set(v['activo'])}")
-    t = np.arange(INICIO, limite, 60)
+    t = np.arange(inicio, limite, 60)
     c = v.pivot(index="from", columns="activo", values="close").reindex(t)
     return t, np.log(c), np.log(v[v["activo"] == activo].set_index("from")["open"].reindex(t))
 
@@ -74,7 +74,7 @@ def prob_modelo(t, m, c, y):
     sd = c.diff().rolling(60, min_periods=40).std()
     X["sd"] = sd / sd.rolling(1440, min_periods=300).median()
     X = X.values.astype("float32")
-    ok, tr, p = np.isfinite(y) & (y != 0) & np.isfinite(X[:, 0]), t < VALIDA - 900, np.full(len(t), np.nan)
+    ok, tr, p = np.isfinite(y) & (y != 0) & np.isfinite(X[:, 0]), (t >= INICIO) & (t < VALIDA - 900), np.full(len(t), np.nan)
     def ajusta(q):
         return HistGradientBoostingClassifier(max_iter=150, learning_rate=.05, max_leaf_nodes=15, min_samples_leaf=1000, l2_regularization=10,
                                               random_state=0, early_stopping=False).fit(X[q], y[q] > 0)
@@ -82,7 +82,8 @@ def prob_modelo(t, m, c, y):
     for a, b in zip(cortes, cortes[1:]):
         q = (t >= a) & (t < b)
         p[q] = ajusta(ok & tr & ((t < a - 86400) | (t >= b + 86400))).predict_proba(X[q])[:, 1]
-    p[t >= VALIDA] = ajusta(ok & tr).predict_proba(X[t >= VALIDA])[:, 1]
+    fuera = (t < INICIO) | (t >= VALIDA)
+    p[fuera] = ajusta(ok & tr).predict_proba(X[fuera])[:, 1]
     p[~np.isfinite(X[:, 0])] = np.nan
     return p
 
