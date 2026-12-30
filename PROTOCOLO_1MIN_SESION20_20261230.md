@@ -6,7 +6,7 @@ Escrito antes de calcular aciertos. No habilita órdenes.
 ¿Existe una estrategia con expiración de 1 minuto que deje ganancia en sesiones de 20 operaciones? Se busca en mercado real, porque en OTC ya se midió azar (modelo a 1 minuto: 49.9–50.1%).
 
 ## Mercados
-- **Forex real** (Dukascopy, velas M1 de precio bid): EURUSD, GBPUSD, USDJPY, AUDUSD, USDCAD, EURJPY; enero de 2025 a noviembre de 2026, de lunes a viernes. Nunca usado en este proyecto.
+- **Forex real** (HistData, velas M1 de precio bid, sin volumen; sustituye a Dukascopy, cuyo servidor limitaba la descarga; cambio hecho antes de ver datos): EURUSD, GBPUSD, USDJPY, AUDUSD, USDCAD, EURJPY; enero de 2025 a noviembre de 2026, de lunes a viernes. Nunca usado en este proyecto.
 - **Cripto real** (Binance, 20 pares ya descargados), noviembre de 2025 a noviembre de 2026.
 
 ## Etiqueta
