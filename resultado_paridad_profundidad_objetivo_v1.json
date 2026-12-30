@@ -1,0 +1,257 @@
+{
+  "status": "DEVELOPMENT_ROOT_CAUSE_DIAGNOSTIC_ONLY",
+  "authorizes_trades": false,
+  "authorizes_learning": false,
+  "evaluation_sealed": true,
+  "confirmatory_evidence": false,
+  "historical": {
+    "sources": 77,
+    "excluded_overlap_rows": 13404,
+    "scopes": {
+      "ALL": {
+        "contiguous_24": 251232,
+        "contiguous_181": 210875
+      },
+      "EXISTING_FIVE": {
+        "contiguous_24": 10784,
+        "contiguous_181": 9371
+      }
+    }
+  },
+  "intravela": {
+    "pilot_b5b7ea38c65e4a5991f9e08be687f7f0": {
+      "coverage": {
+        "contiguous_24": 1075,
+        "contiguous_181": 290,
+        "cache_181": 290,
+        "strict_24": 1031,
+        "strict_24_and_geometry_181": 288
+      },
+      "all_cache": {
+        "windows": 1075,
+        "both_directional": 1055,
+        "opposite": 13,
+        "opposite_rate": 0.012322274881516588,
+        "different_any": 31,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 550,
+            "FLAT": 6,
+            "DIRECTIONAL_MISMATCH": 5
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 492,
+            "FLAT": 5,
+            "DIRECTIONAL_MATCH": 8
+          },
+          "FLAT": {
+            "DIRECTIONAL_MISMATCH": 5,
+            "FLAT": 2,
+            "DIRECTIONAL_MATCH": 2
+          }
+        }
+      },
+      "strict_24": {
+        "windows": 1031,
+        "both_directional": 1012,
+        "opposite": 12,
+        "opposite_rate": 0.011857707509881422,
+        "different_any": 29,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 526,
+            "FLAT": 6,
+            "DIRECTIONAL_MISMATCH": 5
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 474,
+            "FLAT": 5,
+            "DIRECTIONAL_MATCH": 7
+          },
+          "FLAT": {
+            "DIRECTIONAL_MISMATCH": 5,
+            "FLAT": 2,
+            "DIRECTIONAL_MATCH": 1
+          }
+        }
+      },
+      "strict_24_and_geometry_181": {
+        "windows": 288,
+        "both_directional": 279,
+        "opposite": 3,
+        "opposite_rate": 0.010752688172043012,
+        "different_any": 11,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 156,
+            "FLAT": 2,
+            "DIRECTIONAL_MISMATCH": 1
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 120,
+            "FLAT": 4,
+            "DIRECTIONAL_MATCH": 2
+          },
+          "FLAT": {
+            "FLAT": 1,
+            "DIRECTIONAL_MISMATCH": 2
+          }
+        }
+      }
+    },
+    "pilot_cc024bbb62914649bc163477aea1eb34": {
+      "coverage": {
+        "contiguous_24": 1046,
+        "contiguous_181": 245,
+        "cache_181": 245,
+        "strict_24": 1039,
+        "strict_24_and_geometry_181": 244
+      },
+      "all_cache": {
+        "windows": 1046,
+        "both_directional": 1023,
+        "opposite": 14,
+        "opposite_rate": 0.013685239491691105,
+        "different_any": 35,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 492,
+            "DIRECTIONAL_MISMATCH": 11,
+            "FLAT": 8
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 517,
+            "FLAT": 4,
+            "DIRECTIONAL_MATCH": 3
+          },
+          "FLAT": {
+            "FLAT": 2,
+            "DIRECTIONAL_MATCH": 4,
+            "DIRECTIONAL_MISMATCH": 5
+          }
+        }
+      },
+      "strict_24": {
+        "windows": 1039,
+        "both_directional": 1016,
+        "opposite": 14,
+        "opposite_rate": 0.013779527559055118,
+        "different_any": 35,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 486,
+            "DIRECTIONAL_MISMATCH": 11,
+            "FLAT": 8
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 516,
+            "FLAT": 4,
+            "DIRECTIONAL_MATCH": 3
+          },
+          "FLAT": {
+            "FLAT": 2,
+            "DIRECTIONAL_MATCH": 4,
+            "DIRECTIONAL_MISMATCH": 5
+          }
+        }
+      },
+      "strict_24_and_geometry_181": {
+        "windows": 244,
+        "both_directional": 242,
+        "opposite": 3,
+        "opposite_rate": 0.012396694214876033,
+        "different_any": 5,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 104,
+            "FLAT": 2,
+            "DIRECTIONAL_MISMATCH": 1
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 135,
+            "DIRECTIONAL_MATCH": 2
+          }
+        }
+      }
+    },
+    "pilot_f15d0cc15b414e229917e3169e9c69d6": {
+      "coverage": {
+        "contiguous_24": 1046,
+        "contiguous_181": 232,
+        "cache_181": 232,
+        "strict_24": 1021,
+        "strict_24_and_geometry_181": 225
+      },
+      "all_cache": {
+        "windows": 1046,
+        "both_directional": 1027,
+        "opposite": 15,
+        "opposite_rate": 0.014605647517039922,
+        "different_any": 32,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 515,
+            "DIRECTIONAL_MISMATCH": 11,
+            "FLAT": 3
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 497,
+            "FLAT": 6,
+            "DIRECTIONAL_MATCH": 4
+          },
+          "FLAT": {
+            "DIRECTIONAL_MISMATCH": 5,
+            "DIRECTIONAL_MATCH": 3,
+            "FLAT": 2
+          }
+        }
+      },
+      "strict_24": {
+        "windows": 1021,
+        "both_directional": 1002,
+        "opposite": 15,
+        "opposite_rate": 0.014970059880239521,
+        "different_any": 32,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 500,
+            "DIRECTIONAL_MISMATCH": 11,
+            "FLAT": 3
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 487,
+            "FLAT": 6,
+            "DIRECTIONAL_MATCH": 4
+          },
+          "FLAT": {
+            "DIRECTIONAL_MISMATCH": 5,
+            "DIRECTIONAL_MATCH": 3,
+            "FLAT": 2
+          }
+        }
+      },
+      "strict_24_and_geometry_181": {
+        "windows": 225,
+        "both_directional": 221,
+        "opposite": 4,
+        "opposite_rate": 0.01809954751131222,
+        "different_any": 7,
+        "cells": {
+          "DIRECTIONAL_MATCH": {
+            "DIRECTIONAL_MATCH": 116,
+            "DIRECTIONAL_MISMATCH": 3,
+            "FLAT": 1
+          },
+          "DIRECTIONAL_MISMATCH": {
+            "DIRECTIONAL_MISMATCH": 101,
+            "DIRECTIONAL_MATCH": 1
+          },
+          "FLAT": {
+            "DIRECTIONAL_MISMATCH": 2,
+            "FLAT": 1
+          }
+        }
+      }
+    }
+  }
+}
